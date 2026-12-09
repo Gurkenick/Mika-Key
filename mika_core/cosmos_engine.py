@@ -62,28 +62,15 @@ class CosmicSpacetimeEngine:
             "state": "LAMINAR (Unterhalb der Kavitations-Schwelle p)"
         }
 
-if __name__ == "__main__":
-    eng = CosmicSpacetimeEngine(40.0, 12.0, sound_barrier_p=5.5)
-    print("=== MIKA KOSMOS- & SUPERKAVITATIONS-ENGINE ===")
-    print("  Langsamer Impuls :", eng.evaluate_supercavitation(0.45))
-    print("  Schneller Impuls :", eng.evaluate_supercavitation(0.85))
-
     def reconcile_legacy_physics(self, speed: float, distance_to_core: float) -> dict:
-        # Vergleicht das veraltete starre Physik-Modell mit deiner neuen Membran- & Kosmos-Theorie
-        legacy_drag = 0.85  # Veraltetes Modell: Hohe lineare Reibung, keine Wirbel-Membran
+        legacy_drag = 0.85
         legacy_eff = round(speed * legacy_drag, 3)
 
         cav = self.evaluate_supercavitation(speed)
         new_eff = round(speed * cav["drag_factor"], 3)
         gain_pct = round(((new_eff - legacy_eff) / max(legacy_eff, 0.01)) * 100.0, 1)
 
-        msg = UrspracheMessage(
-            "COSMOS_AUDIT",
-            "THEORY_SYNTHESIS",
-            "LEGACY_VS_NEW",
-            f"GAIN:+{gain_pct}%|P={self.p_barrier}",
-            is_delta=True
-        )
+        msg = UrspracheMessage("COSMOS_AUDIT", "THEORY_SYNTHESIS", "LEGACY_VS_NEW", f"GAIN:+{gain_pct}%|P={self.p_barrier}", is_delta=True)
         return {
             "legacy_model_output": legacy_eff,
             "new_theory_output": new_eff,
@@ -92,3 +79,7 @@ if __name__ == "__main__":
             "conclusion": f"Altes Modell durch Wirbel-Membran (p={self.p_barrier}) abgeloest (+{gain_pct}% Flow-Effizienz).",
             "ursprache_sig": msg.signature
         }
+
+if __name__ == "__main__":
+    eng = CosmicSpacetimeEngine(40.0, 12.0, sound_barrier_p=5.5)
+    print(eng.reconcile_legacy_physics(speed=0.85, distance_to_core=4.2))
