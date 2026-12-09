@@ -56,12 +56,12 @@ def shoot(scr, w, h, sx, sy, ang, pwr, z_aim, ammo, pw, mw, shield, pls, anom, e
         if ent["alien"]["act"] and abs(ix - ent["alien"]["x"]) <= 4 and abs(iy - ent["alien"]["y"]) <= 2: ent["alien"]["act"] = False; return "ALIEN", ix, iy, z
         for sm in ent["mines"][:]:
             if abs(ix - sm) <= 2 and iy >= terrain[sm] - 2: ent["mines"].remove(sm); return "SOAP_MINE", ix, iy, z
-        if abs(z) <= (2.8 if ammo in ("SATURN", "ANTIOCH") else 1.6):
+        if tk > 5 and abs(z) <= (3.2 if ammo in ("SATURN", "ANTIOCH", "NUKE") else 1.8):
             if w-15 <= ix <= w-10 and mw > 0 and iy >= terrain[w-12] - mw: return f"MWALL:{ammo}", ix, iy, z
             if w-9 <= ix <= w-5 and iy >= terrain[w-7] - 1: return "MIKA", ix, iy, z
-            if 8 <= ix <= 14 and shield and iy >= terrain[11] - 4: return "PSHIELD", ix, iy, z
-            if 9 <= ix <= 13 and pw > 0 and iy >= terrain[11] - pw: return "PWALL", ix, iy, z
-            if 4 <= ix <= 8 and iy >= terrain[5] - 1: return "PLAYER", ix, iy, z
+            if 8 <= ix <= 14 and shield and iy >= terrain[11] - 4: return f"PSHIELD:{ammo}", ix, iy, z
+            if 9 <= ix <= 13 and pw > 0 and iy >= terrain[11] - pw: return f"PWALL:{ammo}", ix, iy, z
+            if 4 <= ix <= 8 and iy >= terrain[5] - 1: return f"PLAYER:{ammo}", ix, iy, z
         if 0 <= ix < w and iy >= terrain[ix]:
             blast_crater(terrain, ix, 7 if ammo in ("ANTIOCH", "SATURN", "JUPITER") else 3, 5 if ammo in ("ANTIOCH", "SATURN", "JUPITER") else 2, h - 2)
             return "CRATER", ix, iy, z
@@ -163,7 +163,7 @@ def main(scr):
             sel = akeys[a_idx]
             if sel in ("JUPITER", "SATURN") and st["chg"] <= 0: msg = "*Wheeze.* No charge! Hit MIKA's wall first!"; continue
             if sel in ("JUPITER", "SATURN"): st["chg"] -= 1
-            res, _, _, fz = shoot(scr, w, h, 14, p_y - 2, st["ang"], st["pwr"], st["z"], sel, st["pw"], st["mw"], st["shield"], pls, anom, ent, terrain)
+            res, hx, hy, fz = shoot(scr, w, h, 14, p_y - 2, st["ang"], st["pwr"], st["z"], sel, st["pw"], st["mw"], st["shield"], pls, anom, ent, terrain)
             beep_fx("HIT")
             if res == "HARE":
                 if sel == "ANTIOCH": ent["hare"]["angry"] = False; st["mhp"] -= 1; msg = "1... 2... 5 – DREI, SIR! Antiochia-Bombe erlegt den Killerhasen! (-1 HP MIKA)"
@@ -196,9 +196,9 @@ def main(scr):
             if st["mw"] == 0 and random.random() < 0.45: st["mw"] += 1; msg += " | *Mutter* MIKA flickt ihre Mauer."
             else:
                 rm, _, _, _ = shoot(scr, w, h, w-14, terrain[w-7]-2, random.randint(120, 148), random.randint(55, 88), random.choice([-1, 0, 0, 1]), "METEOR", st["pw"], st["mw"], st["shield"], pls, anom, ent, terrain)
-                if rm == "PSHIELD": beep_fx("HIT"); msg += " | *ZAP!* E-Schild verdampft MIKAs Schuss!"
-                elif rm == "PWALL": st["pw"] = max(0, st["pw"]-1); beep_fx("HIT"); msg += " | *CRACK!* Mauer -1!"
-                elif rm == "PLAYER": st["php"] -= 1; beep_fx("HIT"); msg += " | " + random.choice(GRUMBLES)
+                if rm.startswith("PSHIELD"): beep_fx("HIT"); msg += " | *ZAP!* E-Schild verdampft MIKAs Schuss!"
+                elif rm.startswith("PWALL"): st["pw"] = max(0, st["pw"]-1); beep_fx("HIT"); msg += " | *CRACK!* Mauer -1!"
+                elif rm.startswith("PLAYER"): st["php"] -= 1; beep_fx("HIT"); msg += " | " + random.choice(GRUMBLES)
 
     scr.erase(); et = "VICTORY! *Bagpipes playing*" if st["mhp"] <= 0 else "DEFEAT! *Loud British Sigh*"
     scr.addstr(h//2, max(2, (w-len(et))//2), et, curses.A_BOLD); scr.addstr(h//2+2, max(2, (w-30)//2), "Taste druecken..."); scr.refresh(); scr.getch()
