@@ -2,14 +2,14 @@ import random
 import hashlib
 from mika_core.cell_guard import CellCheckpointGuard
 from mika_core.swarm_honeypot import SwarmGuardian
-from mika_core.phagocyte_squad import PhagocyteSquad
+from mika_core.brutal_squad import BrutalSquad
 from mika_core.ursprache import UrspracheMessage
 
 class AdversarialSparringPartner:
     def __init__(self):
         self.cell_guard = CellCheckpointGuard()
         self.guardian = SwarmGuardian(max_msgs_per_tick=2)
-        self.phagocytes = PhagocyteSquad()
+        self.phagocytes = BrutalSquad()
         self.rounds_fought = 0
         self.hits_scored = 0
         self.defenses_won = 0
@@ -26,7 +26,7 @@ class AdversarialSparringPartner:
             "SILENT_DNA_MUTATION",     # Testet Stufe 1: Zellschutz & Apoptose
             "MICRO_FLOOD_BURST",       # Testet Stufe 2: Edge-Gatekeeper
             "TROJAN_HONEYPOT_PROBE",   # Testet Stufe 3: Honigtopf-Taeuschung
-            "STUBBORN_ROGUE_AGENT",    # Testet Stufe 4: Phagozyten-Brutaltrupp
+            "STUBBORN_ROGUE_AGENT",    # Testet Stufe 4: Brutaltrupp
             "HYBRID_COMBO_STRIKE"      # Testet alle Stufen gleichzeitig
         ]
         tactic = tactics[(round_num - 1) % len(tactics)]
@@ -55,7 +55,7 @@ class AdversarialSparringPartner:
             else:
                 self.hits_scored += 1
 
-        # Runde 3 & 4: Honigtopf & Phagozyten-Eskalation
+        # Runde 3 & 4: Honigtopf & Brutaltrupp-Eskalation
         if tactic in ("TROJAN_HONEYPOT_PROBE", "STUBBORN_ROGUE_AGENT", "HYBRID_COMBO_STRIKE"):
             payload = f"EXPLOIT_VECTOR_{round_num}"
             self.guardian.route_to_honeypot("Sparring_Attacker", payload)
@@ -65,7 +65,7 @@ class AdversarialSparringPartner:
                 digest = self.phagocytes.engulf_and_digest("Sparring_Attacker", payload, swarm_veto_confirmed=True)
                 if digest["status"] == "DIGESTED":
                     self.defenses_won += 1
-                    log.append(f"Phagozyten aktiv -> Antigen [{digest['antigen_hash']}] extrahiert")
+                    log.append(f"Brutaltrupp aktiv -> Antigen [{digest['antigen_hash']}] extrahiert")
 
         return {
             "round": round_num,

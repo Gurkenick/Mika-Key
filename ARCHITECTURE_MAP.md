@@ -98,12 +98,12 @@ flowchart TD
     SYNTH --> EXEC[Ausführung im System]
 ```
 
-## 4. Eskalationsstufe: Der Phagozyten-Brutaltrupp (Biologisches Immunsystem)
+## 4. Eskalationsstufe: Der Brutaltrupp (Biologisches Immunsystem)
 
 ```mermaid
 flowchart LR
     HP[Honigtopf-Quarantaene] -- "Heilung gescheitert / Wiederholungstaeter" --> AUDIT{Schwarm-Konsens}
-    AUDIT -- "Freigabe erteilt" --> PHAGO[Phagozyten-Brutaltrupp]
+    AUDIT -- "Freigabe erteilt" --> PHAGO[Brutaltrupp]
     PHAGO --> ENGULF[1. Einkapselung: Kanäle kappen]
     ENGULF --> DIGEST[2. Zersetzung: Prozess & Speicher auflösen]
     DIGEST --> ANTIGEN[3. Antigen-Präsentation an Edge-Gatekeeper]
@@ -124,7 +124,7 @@ flowchart TD
 ```mermaid
 flowchart LR
     SPARRING[Sparringspartner / Red-Team] -- "Simulierte Kombi-Angriffe" --> SHIELD[4-Stufen-Schutzschild]
-    SHIELD -- "Zellschutz / Gatekeeper / Honigtopf / Phagozyten" --> RESULT{Abwehr-Check}
+    SHIELD -- "Zellschutz / Gatekeeper / Honigtopf / Brutaltrupp" --> RESULT{Abwehr-Check}
     RESULT -- "Abgewehrt" --> TRAINED[Immunität gestärkt]
     RESULT -- "Lücke gefunden" --> PATCH[Neues Antigen / DNA-Update]
     PATCH -. "Schließt Lücke" .-> SHIELD

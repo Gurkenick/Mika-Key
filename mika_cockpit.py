@@ -11,7 +11,7 @@ from mika_core.tangent_engine import TangentOptimizer
 from mika_core.proton_adapter import ProtonBridge
 from mika_core.split_watchdog import TaktKennlinie, SplitTaskGuardian
 from mika_core.cell_guard import CellCheckpointGuard
-from mika_core.phagocyte_squad import PhagocyteSquad
+from mika_core.brutal_squad import BrutalSquad
 
 MOBILE_STATE_FILE = "/tmp/mika_mobile_state.json"
 
@@ -67,7 +67,7 @@ def run_cockpit(stdscr):
     kennlinie = TaktKennlinie(upper_tangent_ms=60.0)
     watchdog = SplitTaskGuardian()
     cell_guard = CellCheckpointGuard()
-    phagocytes = PhagocyteSquad()
+    phagocytes = BrutalSquad()
     cell_guard.register_dna("Core_Worker", "def run(): return 'OK_BIT'")
 
     alpha = [("IDLE", 150.0, 100.0), ("FPS60", 128.0, 98.0), ("UV_SAFE", 110.0, 97.0), ("SLEEP_PFX", 96.0, 95.0), ("EXTREME", 54.0, 42.0)]
@@ -183,7 +183,7 @@ def run_cockpit(stdscr):
 
             if max_y > 16:
                 stdscr.attron(curses.A_REVERSE)
-                stdscr.addstr(max_y - 1, 0, " [C] Zellschutz | [S] Spam | [A] Honigtopf | [P] Phagozyten | [Q] KILL-SWITCH "[:max_x-1])
+                stdscr.addstr(max_y - 1, 0, " [C] Zellschutz | [S] Spam | [A] Honigtopf | [P] Brutaltrupp | [Q] KILL-SWITCH "[:max_x-1])
                 stdscr.attroff(curses.A_REVERSE)
 
             stdscr.refresh()

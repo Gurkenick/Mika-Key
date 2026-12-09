@@ -3,7 +3,7 @@ import shutil
 import hashlib
 from datetime import datetime
 
-class PhagocyteSquad:
+class BrutalSquad:
     def __init__(self, vault_dir="/tmp/mika_antigen_vault"):
         self.vault_dir = vault_dir
         self.digested_signatures = set()
@@ -14,7 +14,7 @@ class PhagocyteSquad:
         if not swarm_veto_confirmed:
             return {
                 "status": "ABORTED",
-                "reason": "Kein Schwarm-Konsens! Phagozyten-Eingriff verweigert."
+                "reason": "Kein Schwarm-Konsens! Brutaltrupp-Eingriff verweigert."
             }
 
         # 1. Einkapselung & Zersetzung in Bruchstücke (Antigene)
@@ -34,7 +34,7 @@ class PhagocyteSquad:
             "target": target_id,
             "antigen_hash": antigen_hash,
             "fragments_extracted": len(fragments),
-            "msg": f"Phagozyten haben '{target_id}' eingekapselt, zersetzt und Antigen [{antigen_hash}] dem Schwarm praesentiert."
+            "msg": f"Der Brutaltrupp hat '{target_id}' eingekapselt, zersetzt und Antigen [{antigen_hash}] dem Schwarm praesentiert."
         }
 
     def purge_vault(self):
