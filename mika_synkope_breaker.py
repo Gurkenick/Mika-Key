@@ -1,174 +1,103 @@
 import curses
 import time
+import math
 import random
-from mika_core.ursprache import UrspracheMessage
 from mika_core.cell_guard import CellCheckpointGuard
+from mika_core.cosmos_engine import CosmicSpacetimeEngine
+from mika_core.evolution_spiral import CosmicEvolutionSpiral
 
-def play_single_match(stdscr, match_num: int, dna: str):
+MAX_SESSION_SEC = 30 * 60
+
+def open_focus_menu(stdscr, max_y, max_x, dna, state, elapsed_sec, spiral):
+    stdscr.nodelay(False)
+    box_w, box_h = 64, 17
+    sy, sx = max(1, (max_y - box_h) // 2), max(1, (max_x - box_w) // 2)
+    win = curses.newwin(box_h, box_w, sy, sx)
+    msg = ""
+    rem_min = max(0, int((MAX_SESSION_SEC - elapsed_sec) // 60))
+    info = spiral.get_current_stage_info()
+
+    while True:
+        win.erase()
+        win.box()
+        win.addstr(1, 3, "=== MIKA KOSMOS- & VING-TSUN FOKUS-MENUE ===", curses.A_BOLD)
+        win.addstr(2, 3, f"Fokus-Punkte: {state['credits']} | Station: {info['stage']}/8 | Rest: {rem_min}m")
+        win.addstr(4, 3, "[1] Zentrallinien-Fokus (+15% Harmonie)   - 200 Pkt")
+        win.addstr(5, 3, "[2] Gleichzeitigkeit (+3 Deflektor-Breite) - 250 Pkt")
+        win.addstr(6, 3, "[3] Honigtopf-Schutzlinie spannen          - 300 Pkt")
+        win.addstr(7, 3, "[4] Brutaltrupp-Durchschlag (x3)            - 350 Pkt")
+        win.addstr(9, 3, "[P / SPACE] Reise fortsetzen  |  [Q] Kill-Switch")
+        if msg:
+            win.addstr(11, 3, msg[:box_w-6], curses.A_BOLD)
+        win.addstr(13, 3, info['whisper'][:box_w-6])
+        win.addstr(14, 3, f"DNA:[{dna[:10]}] | Dimension: {state['dim']}")
+        win.refresh()
+
+        k = win.getch()
+        if k in (ord('p'), ord('P'), ord(' '), 27):
+            stdscr.nodelay(True)
+            return "RESUME"
+        elif k in (ord('q'), ord('Q')):
+            return "QUIT"
+        elif k == ord('1') and state['credits'] >= 200:
+            state['credits'] -= 200
+            state['focus'] = min(0.85, state['focus'] + 0.15)
+            msg = "FOKUS GESCHAERFT: Kosmische Resonanz steigt!"
+        elif k == ord('2') and state['credits'] >= 250:
+            state['credits'] -= 250
+            state['p_w'] = min(22, state['p_w'] + 3)
+            msg = "GLEICHZEITIGKEIT: Deflektor erweitert!"
+        elif k == ord('3') and state['credits'] >= 300:
+            state['credits'] -= 300
+            state['honeypot'] = True
+            msg = "SCHUTZ: Honigtopf-Linie gespannt!"
+        elif k == ord('4') and state['credits'] >= 350:
+            state['credits'] -= 350
+            state['brutal_hits'] += 3
+            msg = "DURCHSCHLAG: Brutaltrupp (x3) bereit!"
+        elif k in (ord('1'), ord('2'), ord('3'), ord('4')):
+            msg = "Noch nicht genug Fokus-Punkte!"
+
+def play_match(stdscr, match_num: int, dna: str, state: dict, session_start: float, spiral: CosmicEvolutionSpiral):
     curses.curs_set(0)
     stdscr.nodelay(True)
+    curses.mousemask(curses.ALL_MOUSE_EVENTS | curses.REPORT_MOUSE_POSITION)
 
     max_y, max_x = stdscr.getmaxyx()
-    w = min(78, max_x - 4)
-    h = min(26, max_y - 3)
+    w, h = max_x - 2, max_y - 2
     if w < 50 or h < 18:
-        return "SMALL_WINDOW", 0, 0
+        return "SMALL", 0, 0
 
-    p_w = 10
-    p_x = float((w - p_w) // 2)
-    p_y = h - 2
-
-    m_w = 10
+    stage_info = spiral.get_current_stage_info()
+    p_x = float((w - state['p_w']) // 2)
+    m_w = max(8, w // 8)
     m_x = float((w - m_w) // 2)
     m_y = 3
 
-    ball_x, ball_y = float(w // 2), float(h // 2)
-    trail = []
-    dx, dy = 0.36, 0.32
+    mid_y, center_x = h // 2, w // 2
+    cosmos = CosmicSpacetimeEngine(
+        mass_center_x=float(center_x),
+        mass_center_y=float(mid_y),
+        gravity_constant=1.4 + stage_info['stage'] * 0.15
+    )
+    cosmos.dimension = state['dim']
+
+    ball_x, ball_y = float(center_x - 6), float(mid_y + 3)
+    dx, dy = 0.36, 0.28
     last_hitter = "PLAYER"
+    trail = []
 
-    mid_y = h // 2
     bricks = {}
-    for row in range(mid_y - 1, mid_y + 2):
-        for col in range(4, w - 5, 5):
-            bricks[(col, row)] = 1
+    for row in range(mid_y - 2, mid_y + 3):
+        for col in range(4, w - 4, 3):
+            if abs(col - center_x) > 3 or row != mid_y:
+                bricks[(col, row)] = 1
 
-    player_score = 0
-    mika_score = 0
-    lives = 3
-    base_ai = 0.34 + (match_num - 1) * 0.04  # Mika lernt mit jeder Revanche leicht dazu!
-
-    while True:
-        key = stdscr.getch()
-        if key in (ord('q'), ord('Q'), 27):
-            return "QUIT", player_score, mika_score
-        elif key in (curses.KEY_LEFT, ord('a'), ord('A')):
-            p_x = max(2.0, p_x - 2.2)
-        elif key in (curses.KEY_RIGHT, ord('d'), ord('D')):
-            p_x = min(float(w - p_w - 2), p_x + 2.2)
-
-        # Tangenten-Balance
-        diff = player_score - mika_score
-        if diff > 120:
-            ai_speed = min(0.65, base_ai + 0.18)
-            rpm, tick_delay, bal_txt = 45.0, 0.018, "MIKA KONTERT (45 RPM)"
-        elif diff < -120:
-            ai_speed = max(0.20, base_ai - 0.12)
-            rpm, tick_delay, bal_txt = 16.6, 0.024, "MIKA DROSSELT (16.6 RPM)"
-        else:
-            ai_speed = base_ai
-            rpm, tick_delay, bal_txt = 33.3, 0.021, "BALANCE (33.3 RPM)"
-
-        target_m = ball_x - (m_w / 2.0)
-        if m_x < target_m:
-            m_x = min(float(w - m_w - 2), m_x + ai_speed)
-        elif m_x > target_m:
-            m_x = max(2.0, m_x - ai_speed)
-
-        trail.append((int(round(ball_x)), int(round(ball_y))))
-        if len(trail) > 3:
-            trail.pop(0)
-
-        next_x = ball_x + dx
-        next_y = ball_y + dy
-
-        if next_x <= 2 or next_x >= w - 3:
-            dx = -dx
-            next_x = max(2.1, min(w - 3.1, next_x))
-
-        # Spieler-Deflektor unten
-        if int(round(next_y)) == p_y and int(round(p_x)) - 1 <= int(round(next_x)) <= int(round(p_x)) + p_w:
-            offset = (next_x - (p_x + p_w / 2.0)) / (p_w / 2.0)
-            dx = max(-0.68, min(0.68, offset * 0.68))
-            if abs(dx) < 0.12:
-                dx = 0.15 if dx >= 0 else -0.15
-            dy = -abs(dy)
-            next_y = p_y - 0.5
-            last_hitter = "PLAYER"
-
-        # MIKA-Deflektor oben
-        if int(round(next_y)) == m_y and int(round(m_x)) - 1 <= int(round(next_x)) <= int(round(m_x)) + m_w:
-            offset = (next_x - (m_x + m_w / 2.0)) / (m_w / 2.0)
-            boost = 1.12 if rpm == 45.0 else 0.95
-            dx = max(-0.70, min(0.70, offset * 0.65 * boost))
-            if abs(dx) < 0.12:
-                dx = -0.16 if dx >= 0 else 0.16
-            dy = abs(dy)
-            next_y = m_y + 0.5
-            last_hitter = "MIKA"
-
-        bx, by = int(round(next_x)), int(round(next_y))
-        for (cx, cy) in list(bricks.keys()):
-            if cy == by and cx <= bx <= cx + 3:
-                dy = -dy
-                del bricks[(cx, cy)]
-                if last_hitter == "PLAYER":
-                    player_score += 50
-                else:
-                    mika_score += 50
-                break
-
-        if next_y <= 2:
-            player_score += 250
-            ball_x, ball_y = float(w // 2), float(mid_y)
-            trail.clear()
-            dx, dy = random.choice([-0.35, 0.35]), 0.32
-            continue
-
-        if next_y >= h - 1:
-            mika_score += 150
-            lives -= 1
-            if lives <= 0:
-                return "FINISHED", player_score, mika_score
-            ball_x, ball_y = float(w // 2), float(mid_y)
-            trail.clear()
-            dx, dy = random.choice([-0.35, 0.35]), -0.32
-            continue
-
-        ball_x, ball_y = next_x, next_y
-
-        if not bricks:
-            for row in range(mid_y - 1, mid_y + 2):
-                for col in range(4, w - 5, 5):
-                    bricks[(col, row)] = 1
-
-        stdscr.erase()
-        hdr = f" RUNDE {match_num} | DU: {player_score:04d} vs {'MIKA' if spiral.get_current_stage_info()['mika_revealed'] else '???'}: {mika_score:04d} | {bal_txt} | LEBEN:{lives} "
-        stdscr.attron(curses.color_pair(4) | curses.A_BOLD)
-        stdscr.addstr(0, 0, hdr[:w])
-        stdscr.attroff(curses.color_pair(4) | curses.A_BOLD)
-
-        for y in range(1, h):
-            stdscr.addstr(y, 1, "┃")
-            stdscr.addstr(y, w - 2, "┃")
-        stdscr.addstr(1, 1, "┏" + "━" * (w - 4) + "┓")
-
-        stdscr.attron(curses.color_pair(3) | curses.A_BOLD)
-        stdscr.addstr(m_y, int(round(m_x)), "▀" * m_w)
-        stdscr.attroff(curses.color_pair(3) | curses.A_BOLD)
-
-        stdscr.attron(curses.color_pair(2))
-        for (cx, cy) in bricks.keys():
-            stdscr.addstr(cy, cx, "[==]")
-        stdscr.attroff(curses.color_pair(2))
-
-        stdscr.attron(curses.color_pair(1) | curses.A_BOLD)
-        stdscr.addstr(p_y, int(round(p_x)), "▄" * p_w)
-        stdscr.attroff(curses.color_pair(1) | curses.A_BOLD)
-
-        b_col = curses.color_pair(1) if last_hitter == "PLAYER" else curses.color_pair(3)
-        for tx, ty in trail:
-            stdscr.addstr(ty, tx, "·", b_col)
-        stdscr.attron(b_col | curses.A_BOLD)
-        stdscr.addstr(int(round(ball_y)), int(round(ball_x)), "●")
-        stdscr.attroff(b_col | curses.A_BOLD)
-
-        stdscr.addstr(h, 1, f" [Pfeile / A-D] Feinsteuerung | [Q] Kill-Switch | DNA:[{dna[:8]}] ")
-        stdscr.refresh()
-        time.sleep(tick_delay)
-
-def main_arena(stdscr):
-    curses.start_color()
+    drops = []
+    boost_charged = False
+    mini_cursor, mini_dir = 0.0, 1.0
+    p_score, m_score, lives = 0, 0, 3
+    banner = stage_info['whisper']
     curses.use_default_colors()
     curses.init_pair(1, curses.COLOR_CYAN, -1)
     curses.init_pair(2, curses.COLOR_YELLOW, -1)
@@ -176,28 +105,53 @@ def main_arena(stdscr):
     curses.init_pair(4, curses.COLOR_GREEN, -1)
 
     guard = CellCheckpointGuard()
-    dna = guard.register_dna("SYNKOPE_DUEL", "SMOOTH_REVANCHE_ENGINE_V3")
+    dna = guard.register_dna("COSMIC_VING_TSUN", "VENUS_MERCURY_SUN_VENUS2_V8")
+    spiral = CosmicEvolutionSpiral()
+    max_y, max_x = stdscr.getmaxyx()
+    state = {"credits": 100, "focus": 0.15, "p_w": max(8, (max_x - 2) // 8), "dim": 1, "honeypot": False, "brutal_hits": 0}
+    session_start = time.time()
     match_num = 1
 
     while True:
-        status, p_score, m_score = play_single_match(stdscr, match_num, dna)
-        if status == "SMALL_WINDOW":
+        status, p_score, m_score = play_match(stdscr, match_num, dna, state, session_start, spiral)
+        if status == "SMALL":
             curses.endwin()
-            print("Bitte Terminal-Fenster etwas vergroessern (mind. 52x20)!")
+            print("Terminal zu klein (mind. 52x20)!")
             return
         if status == "QUIT":
             break
 
+        evo = spiral.advance_orbit(gained_xp=max(100, p_score // 2), milestone_note=f"Etappe R{match_num} ({p_score} Pkt)")
+        rival_name = "MIKA" if evo['mika_revealed'] else "???"
+
         stdscr.nodelay(False)
         stdscr.erase()
         max_y, max_x = stdscr.getmaxyx()
-        winner = "DU HAST GEWONNEN!" if p_score >= m_score else "MIKA HAT GEWONNEN!"
+        elapsed = time.time() - session_start
+
+        if status == "TIME_LIMIT" or elapsed >= MAX_SESSION_SEC:
+            lines = [
+                "=== FORM VOLLENDET: 30 MINUTEN KOSMISCHE REISE ===",
+                f"Endstand -> DU: {p_score}  |  {rival_name}: {m_score}  |  Station: {evo['location']}",
+                evo['whisper'][:max_x-4],
+                "",
+                "Starke Ruhe & Balance! Das Training ist fuer heute abgeschlossen.",
+                "Druecke eine beliebige Taste zum Beenden..."
+            ]
+            for idx, line in enumerate(lines):
+                stdscr.addstr(max_y // 2 - 2 + idx, max(2, (max_x - len(line)) // 2), line, curses.A_BOLD)
+            stdscr.refresh()
+            stdscr.getch()
+            return
+
+        rem_min = max(1, int((MAX_SESSION_SEC - elapsed) // 60))
+        winner = "DU HAST DIE ETAPPE GEMEISTERT!" if p_score >= m_score else f"{rival_name} HAT GEKONTERT!"
         lines = [
             f"=== RUNDE {match_num} BEENDET: {winner} ===",
-            f"Endstand -> DU: {p_score} Punkte  |  MIKA: {m_score} Punkte",
+            f"Naechste Station: {evo['location']} | Restzeit: ~{rem_min} Min.",
+            evo['whisper'][:max_x-4],
             "",
-            "MIKA fragt: Lust auf eine REVANCHE? (Ich passe meine Taktik an!)",
-            "Druecke [J] fuer Revanche  oder  [N] / [Q] zum Beenden..."
+            "Druecke [J] fuer die naechste Etappe (Revanche)  |  [M] Fokus-Menue  |  [N / Q] Beenden"
         ]
         for idx, line in enumerate(lines):
             stdscr.addstr(max_y // 2 - 2 + idx, max(2, (max_x - len(line)) // 2), line, curses.A_BOLD)
@@ -205,7 +159,11 @@ def main_arena(stdscr):
 
         while True:
             ans = stdscr.getch()
-            if ans in (ord('j'), ord('J'), ord('y'), ord('Y')):
+            if ans in (ord('m'), ord('M')):
+                open_focus_menu(stdscr, max_y, max_x, dna, state, elapsed, spiral)
+                match_num += 1
+                break
+            elif ans in (ord('j'), ord('J'), ord('y'), ord('Y')):
                 match_num += 1
                 break
             elif ans in (ord('n'), ord('N'), ord('q'), ord('Q'), 27):
