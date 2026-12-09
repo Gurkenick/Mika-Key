@@ -31,3 +31,18 @@ class CosmicSpacetimeEngine:
             return dx + ax, dy + ay, False
 
         return dx, dy, False
+
+    def evaluate_supercavitation(self, speed: float) -> dict:
+        # Superkavitation: Ab Geschwindigkeit >= p bildet sich eine reibungsfreie Gas-Membran!
+        cavitation_threshold = self.p_barrier * 0.14  # Normierte Schwelle fuer Takt-Vektoren
+        if speed >= cavitation_threshold:
+            return {
+                "bubble_active": True,
+                "drag_factor": 0.998,  # Nahezu 0% Reibung im dichten Medium!
+                "state": "SUPERKAVITATION (Reibungsfreie Gas-Membran aktiv)"
+            }
+        return {
+            "bubble_active": False,
+            "drag_factor": 0.96,       # Normale Medium-Reibung
+            "state": "LAMINAR (Unterhalb der Kavitations-Schwelle p)"
+        }
