@@ -118,3 +118,14 @@ flowchart TD
     G1 -- "DNA-Mutation erkannt" --> APOPTOSIS[Apoptose: Selbst-Abschaltung vor Start]
     APOPTOSIS -. "Verhindert Metastasierung" .-> SAFE((System bleibt sauber))
 ```
+
+## 6. Kontinuierliches Training: Der Sparringspartner (Adversarial Self-Play)
+
+```mermaid
+flowchart LR
+    SPARRING[Sparringspartner / Red-Team] -- "Simulierte Kombi-Angriffe" --> SHIELD[4-Stufen-Schutzschild]
+    SHIELD -- "Zellschutz / Gatekeeper / Honigtopf / Phagozyten" --> RESULT{Abwehr-Check}
+    RESULT -- "Abgewehrt" --> TRAINED[Immunität gestärkt]
+    RESULT -- "Lücke gefunden" --> PATCH[Neues Antigen / DNA-Update]
+    PATCH -. "Schließt Lücke" .-> SHIELD
+```
