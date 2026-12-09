@@ -44,6 +44,7 @@ def simulate_constellation_shot(stdscr, w, h, start_x, start_y, angle_deg, power
     x, y, z = float(start_x), float(start_y), 0.0
     gravity = 0.034
     ticks = 0
+    trail = []
 
     while 2 <= x <= w - 3 and 2 <= y <= h - 3:
         ticks += 1
@@ -91,8 +92,17 @@ def simulate_constellation_shot(stdscr, w, h, start_x, start_y, angle_deg, power
             if 4 <= ix <= 7:
                 return "HIT_PLAYER", ix, iy, z
 
+        trail.append((ix, iy))
+        if len(trail) > 6:
+            trail.pop(0)
+        t_col = curses.color_pair(5) if ammo in ("SATURN", "JUPITER") else (curses.color_pair(2) if ammo == "INSTABILE_SONNE" else curses.color_pair(1))
+        for idx_t, (tx, ty) in enumerate(trail[:-1]):
+            if 2 <= tx <= w - 4 and 2 <= ty <= h - 4:
+                t_sym = "✦" if idx_t >= len(trail) - 3 else "·"
+                stdscr.addstr(ty, tx, t_sym, t_col | curses.A_BOLD)
+
         sym = "-(O)-" if ammo == "SATURN" else ("(J)" if ammo == "JUPITER" else ("☀" if ammo == "INSTABILE_SONNE" else ("●" if z <= 1.0 else "·")))
-        col = curses.color_pair(2) if abs(z) <= 1.6 else curses.color_pair(1)
+        col = curses.color_pair(5) if ammo in ("SATURN", "JUPITER") else (curses.color_pair(2) if ammo == "INSTABILE_SONNE" else curses.color_pair(1))
         if 2 <= ix <= w - 6:
             stdscr.addstr(iy, ix, sym, col | curses.A_BOLD)
         stdscr.refresh()
@@ -127,6 +137,7 @@ def run_siege_3d(stdscr):
     curses.init_pair(2, curses.COLOR_YELLOW, -1)
     curses.init_pair(3, curses.COLOR_RED, -1)
     curses.init_pair(4, curses.COLOR_GREEN, -1)
+    curses.init_pair(5, curses.COLOR_MAGENTA, -1)
 
     guard = CellCheckpointGuard()
     dna = guard.register_dna("CONSTELLATION_SIEGE", "PLANETARY_ALIGNMENT_V4")
