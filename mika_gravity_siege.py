@@ -36,7 +36,7 @@ def generate_constellation(w, h, turn):
         tide_noise = 0.009
     return planets, mode, tide_noise
 
-def simulate_constellation_shot(stdscr, w, h, start_x, start_y, angle_deg, power, z_aim, ammo, p_wall, m_wall, planets, anomalies, tide_noise, brutal_guy, weird_obj):
+def simulate_constellation_shot(stdscr, w, h, start_x, start_y, angle_deg, power, z_aim, ammo, p_wall, m_wall, planets, anomalies, tide_noise, brutal_guy, weird_obj, benny_hill=False):
     rad = math.radians(angle_deg)
     vx = math.cos(rad) * (power * 0.060)
     vy = -math.sin(rad) * (power * 0.035)
@@ -106,7 +106,13 @@ def simulate_constellation_shot(stdscr, w, h, start_x, start_y, angle_deg, power
         if 2 <= ix <= w - 6:
             stdscr.addstr(iy, ix, sym, col | curses.A_BOLD)
         stdscr.refresh()
-        time.sleep(0.015)
+        if benny_hill and brutal_guy["active"]:
+            # Benny Hill Verfolgungsjagd: Brutaltrupp flitzt im Zickzack durchs Bild!
+            brutal_guy["x"] = max(16, min(w - 18, brutal_guy["x"] + random.choice([-3, 3])))
+            brutal_guy["y"] = max(4, min(h - 7, brutal_guy["y"] + random.choice([-1, 1])))
+            if 4 <= brutal_guy["y"] <= h - 6 and 6 <= brutal_guy["x"] - 5 <= w - 14:
+                stdscr.addstr(brutal_guy["y"], brutal_guy["x"] - 5, "[BRUTALTRUPP]", curses.color_pair(3) | curses.A_BOLD)
+        time.sleep(0.006 if benny_hill else 0.015)
 
     return "MISS", int(x), int(y), z
 
@@ -142,7 +148,7 @@ def run_siege_3d(stdscr):
     guard = CellCheckpointGuard()
     dna = guard.register_dna("CONSTELLATION_SIEGE", "PLANETARY_ALIGNMENT_V4")
 
-    state = {"p_hp": 3, "m_hp": 3, "p_wall": 4, "m_wall": 4, "angle": 45, "power": 68, "z": 0, "charges": 0}
+    state = {"p_hp": 3, "m_hp": 3, "p_wall": 4, "m_wall": 4, "angle": 45, "power": 68, "z": 0, "charges": 0, "benny_hill": False}
     turn = 1
     ammo_keys = ["METEOR", "INSTABILE_SONNE", "JUPITER", "SATURN"]
     ammo_names = [
@@ -226,7 +232,8 @@ def run_siege_3d(stdscr):
         stdscr.addstr(2, 2, status_msg[:w-4], curses.color_pair(2) | curses.A_BOLD)
         ctrl = f" Winkel:{state['angle']}° (Hoch/Runter) | Schub:{state['power']}% (Links/Rechts) | Z:{state['z']:+d} (A/D) | [TAB] {ammo_names[ammo_idx]} "
         stdscr.addstr(h - 2, 2, ctrl[:w-4])
-        stdscr.addstr(h - 1, 2, " [SPACE] Feuern  |  [B] Mauer bauen (+1)  |  [Q] Kill-Switch ")
+        bh_lbl = "AN (YAKETY SAX!)" if state["benny_hill"] else "AUS"
+        stdscr.addstr(h - 1, 2, f" [SPACE] Feuern | [B] Mauer (+1) | [Y] Benny-Hill: {bh_lbl} | [Q] Kill-Switch "[:w-4])
         stdscr.refresh()
 
         k = stdscr.getch()
@@ -253,6 +260,10 @@ def run_siege_3d(stdscr):
         elif k in (9, ord('w'), ord('W')):
             ammo_idx = (ammo_idx + 1) % len(ammo_keys)
             continue
+        elif k in (ord('y'), ord('Y')):
+            state["benny_hill"] = not state["benny_hill"]
+            status_msg = "BENNY-HILL-MODUS (YAKETY SAX!): Zeitraffer & Verfolgungsjagd im All aktiviert!" if state["benny_hill"] else "Benny-Hill-Modus beendet – wieder ruhiger Kosmos-Flow."
+            continue
 
         turn_done = False
         if k in (ord('b'), ord('B')):
@@ -272,7 +283,7 @@ def run_siege_3d(stdscr):
 
             res, hx, hy, fz = simulate_constellation_shot(
                 stdscr, w, h, 13, h - 5, state["angle"], state["power"], state["z"], sel,
-                state["p_wall"], state["m_wall"], planets, anomalies, tide_noise, brutal_guy, weird_obj
+                state["p_wall"], state["m_wall"], planets, anomalies, tide_noise, brutal_guy, weird_obj, state["benny_hill"]
             )
             if res == "HIT_BRUTAL_GUY":
                 anomalies.clear()
