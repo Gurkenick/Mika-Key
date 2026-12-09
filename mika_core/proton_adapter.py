@@ -39,3 +39,6 @@ class ProtonBridge:
             "tangent_hash": sig,
             "scan_ms": round(elapsed_ms, 3)
         }
+
+# TODO: libraryfolders.vdf auslesen, um weitere Steam-Laufwerke einzubinden
+# IDEA: Automatischer Rollback-Worker fuer Symlinks mit SHA256-Pruefung

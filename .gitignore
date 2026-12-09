@@ -2,3 +2,5 @@ __pycache__/
 *.py[cod]
 .venv/
 *.tar.gz
+sync.log
+KILL_SWITCH
