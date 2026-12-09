@@ -1,0 +1,82 @@
+# MIKA Core – System-Landkarte & Quellendiagramm
+
+## 1. Flussdiagramm (Kontroll- & Entscheidungsfluss)
+
+```mermaid
+flowchart TD
+    subgraph OBSERVE [1. Beobachtung - Die Brille]
+        OS[Linux / Windows / Steam & Proton] --> BRILLE[Inspektions-Sensoren]
+        BRILLE --> URSPRACHE[Ursprache-Generator + SHA256]
+    end
+
+    subgraph SWARM [2. Schwarm-Kollektiv & Zero-Trust]
+        URSPRACHE --> DELTA{1-Bit Delta-Filter}
+        DELTA -- "OK_BIT (Einklang)" --> KONSENS[Mehrheits-Konsens]
+        DELTA -- "Spam / Flut" --> RATELIMIT[Rate-Limiter: Abwurf]
+        DELTA -- "Abweichung / Angriff" --> CHECK{Integritäts- & Regelprüfung}
+    end
+
+    subgraph DECEPTION [3. Deception & Heilung]
+        CHECK -- "Sabotage erkannt" --> HONEYPOT[Stille Umleitung: Honigtopf]
+        HONEYPOT --> FAKE[Schein-Erfolg vorgaukeln]
+        HONEYPOT --> IMMUNE[Muster extrahieren & Schwarm immunisieren]
+        IMMUNE --> RESET[Zustands-Reset]
+        RESET --> DOUBLEAGENT[Rückführung als Doppelagent]
+        DOUBLEAGENT -. "Bewährung" .-> KONSENS
+    end
+
+    subgraph TANGENT [4. Duale Raum-Überlagerung]
+        KONSENS --> ALPHA[Raum Alpha: Spar-These Min]
+        KONSENS --> OMEGA[Raum Omega: Chaos-Antithese Max]
+        ALPHA & OMEGA --> INTERFERENZ((Tangenten-Synthese))
+    end
+
+    subgraph CONDUCTOR [5. MIKA Dirigent & Sicherheit]
+        INTERFERENZ --> MIKA[MIKA Conductor]
+        KILL((ZENTRALER KILL-SWITCH)) -. "Sofortiger Entzug" .-> MIKA
+        MIKA -- "Vier-Augen-Prinzip" --> ADAPTER[OS-Übersetzer / Worker]
+        ADAPTER --> OS
+    end
+```
+
+## 2. Quellendiagramm (Datenquellen & Abhängigkeiten)
+
+```mermaid
+flowchart LR
+    subgraph SOURCES [Primäre Datenquellen]
+        S1[(Steam / Proton Dateisystem)]
+        S2[(System-Metriken: Watt / RAM / CPU)]
+        S3[(Schwarm-Sensoren: 1.000 Agenten)]
+        S4[(Honigtopf-Logs: Beweismittel)]
+    end
+
+    subgraph MODULES [MIKA Core Module]
+        M1[proton_adapter.py]
+        M2[ursprache.py]
+        M3[swarm_honeypot.py]
+        M4[tangent_engine.py]
+        M5[mika_conductor.py]
+    end
+
+    subgraph SINKS [Wahrheits- & Aktionsziele]
+        Z1[(Unveränderliches Logbuch)]
+        Z2[(SHA256-Backup-Archiv)]
+        Z3[(Tangentialer Betriebspunkt)]
+        Z4[System-Aktionen]
+    end
+
+    S1 -- "Read-Only Scan" --> M1
+    S2 -- "Min/Max Grenzen" --> M4
+    S3 -- "Signierte Signale" --> M2
+    M1 --> M2
+    M2 --> M3
+    M3 -- "Anomalie isolieren" --> S4
+    S4 -- "Immunitäts-Muster" --> M3
+    M3 -- "Verifizierte Events" --> Z1
+    M1 -- "Human-in-the-Loop" --> Z2
+    M3 --> M4
+    M4 --> Z3
+    Z3 --> M5
+    Z1 --> M5
+    M5 -- "Freigabe" --> Z4
+```
