@@ -185,4 +185,22 @@ def run_cockpit(stdscr):
 
 if __name__ == "__main__":
     curses.wrapper(run_cockpit)
-    print("[KILL-SWITCH AKTIVIERT] MIKA Cockpit beendet. Alle Schattenraeume bereinigt.")
+            for idx, entry in enumerate(logs):
+                if 14 + idx < max_y - 2:
+                    stdscr.addstr(14 + idx, 4, entry[:max_x-6])
+
+            footer = " [C] Zellschutz | [S] 50k Spam | [A] Honigtopf | [P] Phagozyten | [Q] KILL-SWITCH "
+            if max_y > 16:
+                stdscr.attron(curses.A_REVERSE)
+                stdscr.addstr(max_y - 1, 0, footer[:max_x-1])
+                stdscr.attroff(curses.A_REVERSE)
+
+            stdscr.refresh()
+            time.sleep(0.5)
+    finally:
+        guardian.revoke_all()
+        phagocytes.purge_vault()
+
+if __name__ == "__main__":
+    curses.wrapper(run_cockpit)
+    print("[KILL-SWITCH AKTIVIERT] Vereintes MIKA Cockpit beendet.")
