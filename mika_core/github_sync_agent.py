@@ -31,7 +31,7 @@ class MikaGitHubSync:
         for root, dirs, files in os.walk(self.repo_dir):
             dirs[:] = [d for d in dirs if d not in {".git", "__pycache__", ".venv"}]
             for fname in sorted(files):
-                if not fname.endswith((".py", ".md")) or fname == "WORK_BOARD.md":
+                if not fname.endswith((".py", ".md")) or fname in {"WORK_BOARD.md", "github_sync_agent.py"}:
                     continue
                 fpath = os.path.join(root, fname)
                 rel_path = os.path.relpath(fpath, self.repo_dir)
@@ -146,4 +146,4 @@ class MikaGitHubSync:
 if __name__ == "__main__":
     agent = MikaGitHubSync(interval_sec=300)
     # Einmaliger Sofort-Test beim Start
-    print(agent.sync_once())
+    agent.run_daemon()
