@@ -108,3 +108,13 @@ flowchart LR
     ENGULF --> DIGEST[2. Zersetzung: Prozess & Speicher auflösen]
     DIGEST --> ANTIGEN[3. Antigen-Präsentation an Edge-Gatekeeper]
 ```
+
+## 5. Präventiver Zellschutz (DNA-Checkpoints & Apoptose)
+
+```mermaid
+flowchart TD
+    NEW[Neue Agenten-Teilung / Kopie] --> G1{DNA-Checkpoint G1/G2}
+    G1 -- "DNA-Hash == Bauplan" --> APPROVE[Teilung freigegeben: Gesunder Agent]
+    G1 -- "DNA-Mutation erkannt" --> APOPTOSIS[Apoptose: Selbst-Abschaltung vor Start]
+    APOPTOSIS -. "Verhindert Metastasierung" .-> SAFE((System bleibt sauber))
+```
