@@ -80,3 +80,20 @@ flowchart LR
     Z1 --> M5
     M5 -- "Freigabe" --> Z4
 ```
+
+## 3. Schutz vor Single Point of Failure (Split-Tasking & Takt-Kennlinie)
+
+```mermaid
+flowchart TD
+    TAKT((Takt-Kennlinie / EKG)) <--> MIKA[MIKA Conductor]
+    TAKT <--> SWARM[Schwarm-Kollektiv]
+
+    MIKA -- "Teilaufgabe A" --> AG_A[Agent A: Struktur-Prüfer]
+    MIKA -- "Teilaufgabe B" --> AG_B[Agent B: Integritäts-Prüfer]
+    AG_A & AG_B -- "Nur gemeinsam gültig" --> SYNTH((Komplementär-Schlüssel))
+
+    SWARM -- "Überwacht Mikas Logik & Takt" --> AUDIT{Schwarm-Audit}
+    AUDIT -- "Kennlinie sauber" --> SYNTH
+    AUDIT -- "Kennlinie verzerrt / Mika weicht ab" --> VETO[Schwarm-Veto: Sofort-Stopp]
+    SYNTH --> EXEC[Ausführung im System]
+```
