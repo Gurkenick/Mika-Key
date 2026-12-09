@@ -23,47 +23,9 @@ def get_local_ip():
         return "127.0.0.1"
 
 def build_a52s_client_code(host_ip: str) -> str:
-    return f'''import urllib.request
-import json
-import time
-import subprocess
-
-ANCHOR_URL = "http://{host_ip}:{PORT}/pulse"
-
-def get_a52s_battery():
-    # Liest echte Akku-Werte via Termux-API aus (Fallback auf /sys/class/power_supply)
-    try:
-        out = subprocess.check_output(["termux-battery-status"], timeout=3)
-        data = json.loads(out.decode())
-        return data.get("percentage", 80), data.get("temperature", 30.0), data.get("current", 0)
-    except Exception:
-        try:
-            lvl = int(open("/sys/class/power_supply/battery/capacity").read().strip())
-            temp = int(open("/sys/class/power_supply/battery/temp").read().strip()) / 10.0
-            return lvl, temp, 3.0
-        except Exception:
-            return 75.0, 31.0, 3.5
-
-print("=== MIKA ANKER-CLIENT: SAMSUNG GALAXY A52s 5G ===")
-print(f"Verbunden mit PC-Anker: {{ANCHOR_URL}} (Beenden mit Strg+C)")
-
-last_lvl = None
-while True:
-    lvl, temp, curr = get_a52s_battery()
-    # 1-Bit-Delta-Prinzip: Sende nur bei echter Aenderung oder Temperatur-Anstieg!
-    if lvl != last_lvl or temp > 38.0:
-        drain = round(abs(curr) / 1000.0, 2) if isinstance(curr, (int, float)) and abs(curr) > 10 else 3.5
-        url = f"{{ANCHOR_URL}}?lvl={{lvl}}&temp={{temp}}&drain={{drain}}"
-        try:
-            res = urllib.request.urlopen(url, timeout=4).read().decode()
-            data = json.loads(res)
-            pkt = data.get("ursprache_packet", {{}})
-            print(f"[IMPULS GESENDET] Akku: {{lvl}}% | Temp: {{temp}}C -> Anker-Antwort: {{pkt.get('action')}}")
-            last_lvl = lvl
-        except Exception as e:
-            print(f"[WARTE AUF ANKER] {{e}}")
-    time.sleep(60)
-'''
+    tpl_path = os.path.join(os.path.dirname(__file__), "a52s_template.py")
+    with open(tpl_path, "r", encoding="utf-8") as f:
+        return f.read().replace("__HOST_IP__", host_ip)
 
 class MikaAnchorHandler(BaseHTTPRequestHandler):
     def log_message(self, format, *args):
@@ -88,7 +50,6 @@ class MikaAnchorHandler(BaseHTTPRequestHandler):
 
         parsed = urlparse(self.path)
 
-        # Neuer Endpunkt: Liefert das fertige A52s-Client-Skript direkt an das Handy aus
         if parsed.path == "/client":
             code = build_a52s_client_code(get_local_ip())
             self.send_response(200)
