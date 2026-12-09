@@ -97,3 +97,14 @@ flowchart TD
     AUDIT -- "Kennlinie verzerrt / Mika weicht ab" --> VETO[Schwarm-Veto: Sofort-Stopp]
     SYNTH --> EXEC[Ausführung im System]
 ```
+
+## 4. Eskalationsstufe: Der Phagozyten-Brutaltrupp (Biologisches Immunsystem)
+
+```mermaid
+flowchart LR
+    HP[Honigtopf-Quarantaene] -- "Heilung gescheitert / Wiederholungstaeter" --> AUDIT{Schwarm-Konsens}
+    AUDIT -- "Freigabe erteilt" --> PHAGO[Phagozyten-Brutaltrupp]
+    PHAGO --> ENGULF[1. Einkapselung: Kanäle kappen]
+    ENGULF --> DIGEST[2. Zersetzung: Prozess & Speicher auflösen]
+    DIGEST --> ANTIGEN[3. Antigen-Präsentation an Edge-Gatekeeper]
+```
