@@ -133,7 +133,7 @@ def play_single_match(stdscr, match_num: int, dna: str):
                     bricks[(col, row)] = 1
 
         stdscr.erase()
-        hdr = f" RUNDE {match_num} | DU: {player_score:04d} vs MIKA: {mika_score:04d} | {bal_txt} | LEBEN:{lives} "
+        hdr = f" RUNDE {match_num} | DU: {player_score:04d} vs {'MIKA' if spiral.get_current_stage_info()['mika_revealed'] else '???'}: {mika_score:04d} | {bal_txt} | LEBEN:{lives} "
         stdscr.attron(curses.color_pair(4) | curses.A_BOLD)
         stdscr.addstr(0, 0, hdr[:w])
         stdscr.attroff(curses.color_pair(4) | curses.A_BOLD)
