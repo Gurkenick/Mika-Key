@@ -1,158 +1,147 @@
 import curses, time, math, random
 from mika_core.cell_guard import CellCheckpointGuard
 
-SCHIMPFE = [
-    "KESSELFLICKER SCHIMPFT: 'Himmisakra! Wer hat denn den Kessel so schief verloetet?!'",
-    "KESSELFLICKER SCHIMPFT: 'Sakrament nochamal! Mei Schwiegervater zielt ja blinder besser!'",
-    "KESSELFLICKER SCHIMPFT: 'Kruzituerken! Jetz haut's mir den ganzen Strom aus der Leitung!'",
-    "KESSELFLICKER SCHIMPFT: 'Verreckter Hundling! Der Hase lacht uns doch aus!'",
-    "BRUTALTRUPP BRUELLT: 'Macht das Tor frei, ihr Schwaechlinge! ICH BIN DER BRUTALTRUPP!'"
+GRUMBLES = [
+    "*Hrmph.* Tut-tut. *Sigh.* Quite dreadful aim, old chap.",
+    "*Snort.* Och aye, dinnae fash yersel, ye wee bampot!",
+    "*Wheeze.* Bloody hell... *mutter, mutter*... Crivvens!",
+    "*Harumph.* Ach, away wi' ye, ye glaikit numpty! *Grunts*",
+    "BRUTALTRUPP: 'ICH BIN DER BRUTALTRUPP!'"
 ]
 
-PARADOX_MODES = [
-    ("NORMAL-RAUM", 1.0, "Alles laeuft nach Plan."),
-    ("PARADOX: ANTI-SCHWERE", -1.2, "Paradoxon aktiv: Masse stoesst sich ab!"),
-    ("PARADOX: ZEIT-STRUDEL", 1.8, "Chaos-Periode: Doppelte Gravitation & Wirbel!"),
-    ("PARADOX: QUANTEN-SPIEGEL", 0.5, "Paradoxon aktiv: Halbe Schwerkraft, doppeltes Echo!")
-]
-
-def play_sound(scr, kind="HIT"):
+def beep_fx(kind="HIT"):
     try:
-        if kind == "QUAKE": curses.flash(); curses.beep()
-        elif kind == "HIT": curses.beep()
+        if kind == "NUKE": curses.flash(); curses.beep(); time.sleep(0.05); curses.beep()
+        elif kind == "QUAKE": curses.flash(); curses.beep()
+        else: curses.beep()
     except Exception:
         pass
 
 def make_terrain(w, h):
-    base = h - 4
-    fault_x = random.randint(w // 3, (w * 2) // 3)
-    terrain = [max(h - 8, min(h - 3, base - int(round(math.sin(x * 0.12) * 2.0)) + (2 if abs(x - fault_x) < 4 else 0))) for x in range(w)]
-    return terrain, fault_x
+    base, fault = h - 6, random.randint(w // 3, (w * 2) // 3)
+    return [max(h - 10, min(h - 4, base - int(round(math.sin(x * 0.12) * 2.0)) + (2 if abs(x - fault) < 4 else 0))) for x in range(w)]
+
+def blast_crater(terrain, cx, rad, dep, max_h):
+    w = len(terrain)
+    for x in range(max(2, cx - rad - 2), min(w - 2, cx + rad + 3)):
+        d = abs(x - cx)
+        if d <= rad: terrain[x] = min(max_h - 2, terrain[x] + int(round(dep * (1.0 - (d / (rad + 0.5))**2))))
+        elif d <= rad + 2: terrain[x] = max(5, terrain[x] - 1)
 
 def get_planets(w, h, t):
-    cx, cy = w // 2, h // 2 - 2
-    specs = [("●", 2, 1.1, w*0.16, h*0.16, 0.45, 0.0), ("•", 3, 0.9, w*0.24, h*0.20, 0.32, -1.0),
-             ("(≡)", 2, 2.6, w*0.32, h*0.22, 0.18, 1.0), ("──●──", 5, 2.1, w*0.38, h*0.24, 0.12, 0.0)]
-    pls = [{"art": a, "col": c, "m": m, "x": int(round(cx + math.cos(t*s + i*1.55)*rx)),
-            "y": int(round(cy + math.sin(t*s + i*1.55)*ry*0.7)), "z": z} for i, (a, c, m, rx, ry, s, z) in enumerate(specs)]
-    return pls
+    cx, cy = w // 2, h // 2 - 3
+    specs = [("●", 2, 1.1, w*0.16, h*0.14, 0.45, 0.0), ("•", 3, 0.9, w*0.24, h*0.18, 0.32, -1.0),
+             ("(≡)", 2, 2.6, w*0.32, h*0.20, 0.18, 1.0), ("──●──", 5, 2.1, w*0.38, h*0.22, 0.12, 0.0)]
+    return [{"art": a, "col": c, "m": m, "x": int(round(cx + math.cos(t*s + i*1.55)*rx)),
+             "y": int(round(cy + math.sin(t*s + i*1.55)*ry*0.7)), "z": z} for i, (a, c, m, rx, ry, s, z) in enumerate(specs)]
 
-def get_hint(w, h, sx, sy, ang, pwr, pls, anom, p_mult):
-    rad = math.radians(ang)
-    vx, vy, x, y, pts = math.cos(rad)*pwr*0.060, -math.sin(rad)*pwr*0.035, float(sx), float(sy), []
-    for st in range(18):
-        for b in pls + anom:
-            rx, ry = b["x"]-x, b["y"]-y
-            dsq = rx*rx + ry*ry
-            if 2.5 < dsq < 260.0:
-                d = math.sqrt(dsq); p = (b["m"]*0.11*p_mult)/dsq; vx += p*(rx/d); vy += p*(ry/d)
-        vy += 0.034 * abs(p_mult)
-        x += vx; y += vy
-        if st % 2 == 0 and 2 <= int(x) <= w-4 and 3 <= int(y) <= h-5: pts.append((int(round(x)), int(round(y))))
-    return pts
-
-def shoot(scr, w, h, sx, sy, ang, pwr, z_aim, ammo, pw, mw, p_shield, pls, anom, chaos, brutal, hare, terrain, p_mult):
+def shoot(scr, w, h, sx, sy, ang, pwr, z_aim, ammo, pw, mw, shield, pls, anom, ent, terrain):
     rad = math.radians(ang)
     vx, vy, vz = math.cos(rad)*pwr*0.060, -math.sin(rad)*pwr*0.035, z_aim*0.04
     x, y, z, tk, tr = float(sx), float(sy), 0.0, 0, []
-    while 2 <= x <= w-3 and 2 <= y <= h-2:
+    while 2 <= x <= w-4 and 2 <= y <= h-2:
         tk += 1
-        if chaos:
-            vx += random.uniform(-0.015, 0.015)
-            vy += random.uniform(-0.010, 0.010)
         if ammo == "SONNE" and tk == 26:
-            f = random.choice(["SMBH", "NS", "DWARF"])
-            if f == "SMBH": anom.append({"x": x, "y": y, "z": z, "m": 4.8, "t": "SMBH"}); return "SMBH", int(x), int(y), z
-            if f == "NS": anom.append({"x": x, "y": y, "z": z, "m": 2.2, "t": "NS"}); vx *= 1.45; ammo = "JET"
-            else: return "DWARF", int(x), int(y), z
+            if random.random() < 0.6: anom.append({"x": x, "y": y, "z": z, "m": 4.8}); return "SMBH", int(x), int(y), z
+            return "DWARF", int(x), int(y), z
         for b in pls + anom:
             rx, ry, rz = b["x"]-x, b["y"]-y, b["z"]-z
             dsq = rx*rx + ry*ry + rz*rz
             if 2.5 < dsq < 280.0:
-                d = math.sqrt(dsq); p = (b["m"]*0.11*p_mult)/dsq; vx += p*(rx/d); vy += p*(ry/d); vz += p*(rz/d)
-        vy += 0.034 * abs(p_mult)
-        x += vx; y += vy; z = max(-5.0, min(5.0, z+vz)); ix, iy = int(round(x)), int(round(y))
-        if brutal["act"] and abs(ix-brutal["x"]) <= 5 and abs(iy-brutal["y"]) <= 2: brutal["act"] = False; return "BRUTAL", ix, iy, z
-        if abs(ix - hare["x"]) <= 2 and abs(iy - hare["y"]) <= 1: return "HARE_SCARED", ix, iy, z
-        if abs(z) <= (2.6 if ammo == "SATURN" else 1.6):
-            if w-14 <= ix <= w-10 and mw > 0 and iy >= terrain[w-12] - mw: return f"MWALL:{ammo}", ix, iy, z
-            if w-8 <= ix <= w-5 and iy >= terrain[w-7] - 1: return "MIKA", ix, iy, z
-            if 8 <= ix <= 14 and p_shield and iy >= terrain[11] - 4: return "PSHIELD", ix, iy, z
+                d = math.sqrt(dsq); p = (b["m"]*0.11)/dsq; vx += p*(rx/d); vy += p*(ry/d); vz += p*(rz/d)
+        vy += 0.034; x += vx; y += vy; z = max(-5.0, min(5.0, z+vz)); ix, iy = int(round(x)), int(round(y))
+        if ent["brutal"]["act"] and abs(ix - ent["brutal"]["x"]) <= 5 and abs(iy - ent["brutal"]["y"]) <= 2: ent["brutal"]["act"] = False; return "BRUTAL", ix, iy, z
+        if abs(ix - ent["hare"]["x"]) <= 3 and abs(iy - ent["hare"]["y"]) <= 2: return "HARE", ix, iy, z
+        if ent["undead"]["act"] and abs(ix - ent["undead"]["x"]) <= 3 and abs(iy - ent["undead"]["y"]) <= 2: ent["undead"]["act"] = False; return "UNDEAD", ix, iy, z
+        if ent["alien"]["act"] and abs(ix - ent["alien"]["x"]) <= 4 and abs(iy - ent["alien"]["y"]) <= 2: ent["alien"]["act"] = False; return "ALIEN", ix, iy, z
+        for sm in ent["mines"][:]:
+            if abs(ix - sm) <= 2 and iy >= terrain[sm] - 2: ent["mines"].remove(sm); return "SOAP_MINE", ix, iy, z
+        if abs(z) <= (2.8 if ammo in ("SATURN", "ANTIOCH") else 1.6):
+            if w-15 <= ix <= w-10 and mw > 0 and iy >= terrain[w-12] - mw: return f"MWALL:{ammo}", ix, iy, z
+            if w-9 <= ix <= w-5 and iy >= terrain[w-7] - 1: return "MIKA", ix, iy, z
+            if 8 <= ix <= 14 and shield and iy >= terrain[11] - 4: return "PSHIELD", ix, iy, z
             if 9 <= ix <= 13 and pw > 0 and iy >= terrain[11] - pw: return "PWALL", ix, iy, z
-            if 4 <= ix <= 7 and iy >= terrain[5] - 1: return "PLAYER", ix, iy, z
-        if 0 <= ix < w and iy >= terrain[ix]: return "TERRAIN", ix, iy, z
-        tr.append((ix, iy)); tr = tr[-7:]
-        tc = curses.color_pair(5 if ammo in ("SATURN", "JUPITER") else (2 if ammo in ("SONNE", "JET") else 1))
-        for i_t, (tx, ty) in enumerate(tr[:-1]):
-            if 2 <= tx <= w-4 and 3 <= ty < terrain[tx]: scr.addstr(ty, tx, "✦" if i_t >= len(tr)-3 else "·", tc | curses.A_BOLD)
-        sym = {"SATURN": "──●──", "JUPITER": "(≡)", "SONNE": "(☼)", "JET": "◈"}.get(ammo, "●" if z <= 1.0 else "•")
-        if 2 <= ix <= w-6: scr.addstr(iy, ix, sym, tc | curses.A_BOLD)
+            if 4 <= ix <= 8 and iy >= terrain[5] - 1: return "PLAYER", ix, iy, z
+        if 0 <= ix < w and iy >= terrain[ix]:
+            blast_crater(terrain, ix, 7 if ammo in ("ANTIOCH", "SATURN", "JUPITER") else 3, 5 if ammo in ("ANTIOCH", "SATURN", "JUPITER") else 2, h - 2)
+            return "CRATER", ix, iy, z
+        tr.append((ix, iy)); tr = tr[-6:]
+        tc = curses.color_pair(3 if ammo == "ANTIOCH" else (5 if ammo in ("SATURN", "JUPITER", "KUH") else 1))
+        for tx, ty in tr[:-1]:
+            sk = (h - ty) // 5
+            if 2 <= tx + sk <= w - 4 and 3 <= ty < terrain[tx]: scr.addstr(ty, tx + sk, "·", tc | curses.A_BOLD)
+        art = {"SATURN": "──●──", "JUPITER": "(≡)", "SONNE": "(☼)", "ANTIOCH": "✝(ó)✝", "KUH": "🐄~", "MUELL": "☣#"}.get(ammo, "●")
+        sk_c = (h - iy) // 5
+        if 2 <= ix + sk_c <= w - 6: scr.addstr(iy, ix + sk_c, art, tc | curses.A_BOLD)
         scr.refresh(); time.sleep(0.015)
     return "MISS", int(x), int(y), z
 
 def main(scr):
     curses.curs_set(0); curses.start_color(); curses.use_default_colors()
     for i, c in enumerate([curses.COLOR_CYAN, curses.COLOR_YELLOW, curses.COLOR_RED, curses.COLOR_GREEN, curses.COLOR_MAGENTA], 1): curses.init_pair(i, c, -1)
-    dna = CellCheckpointGuard().register_dna("PARADOX_KESSEL", "SHIELD_AND_CURSES_V8")
-    st = {"php": 3, "mhp": 3, "pw": 4, "mw": 4, "ang": 45, "pwr": 68, "z": 0, "chg": 0, "power_grid": 100, "shield": False}
+    dna = CellCheckpointGuard().register_dna("ANTIOCH_SOAP_COW", "VENUS_ALIEN_UNDEAD_V10")
+    st = {"php": 3, "mhp": 3, "pw": 4, "mw": 4, "ang": 45, "pwr": 68, "z": 0, "chg": 1, "grid": 100, "shield": False, "plague": 0}
     turn, a_idx, anom = 1, 0, []
-    akeys, anames = ["METEOR", "SONNE", "JUPITER", "SATURN"], ["KOMET (Frei)", "1 SONNENMASSE (Ungewiss!)", "GASRIESE (≡) [1 Ladung]", "RINGPLANET ──●── [1 Ladung]"]
-    brutal = {"act": True, "x": 42, "y": 9}
-    my, mx = scr.getmaxyx(); w, h = max(72, mx-2), max(20, my-2)
-    terrain, fault_x = make_terrain(w, h)
-    hare = {"x": w // 2, "y": terrain[w // 2] - 1, "dir": 1}
-    p_name, p_mult, p_desc = PARADOX_MODES[0]
-    msg = random.choice(SCHIMPFE)
+    akeys = ["METEOR", "SONNE", "ANTIOCH", "KUH", "MUELL", "JUPITER", "SATURN"]
+    anames = ["KOMET", "1 SONNE", "ANTIOCHIA ✝(ó)✝", "KUH-KATAPULT 🐄", "SEUCHEN-MUELL ☣#", "GASRIESE (≡) [1 Ldg]", "RINGPLANET ──●── [1 Ldg]"]
+    my, mx = scr.getmaxyx(); w, h = max(76, mx-2), max(22, my-2)
+    terrain = make_terrain(w, h)
+    ent = {"brutal": {"act": True, "x": 42, "y": 9}, "hare": {"x": w//2, "y": terrain[w//2]-1, "dir": 1, "angry": False},
+           "undead": {"act": True, "x": w//3, "y": terrain[w//3]-1}, "alien": {"act": True, "x": (w*2)//3, "y": 6}, "mines": [w//2 - 8, w//2 + 8]}
+    msg = random.choice(GRUMBLES)
 
     while st["php"] > 0 and st["mhp"] > 0:
         my, mx = scr.getmaxyx(); w, h = mx-2, my-2
-        if w < 68 or h < 18: curses.endwin(); print("Bitte Terminal maximieren!"); return
-        if len(terrain) != w: terrain, fault_x = make_terrain(w, h)
-        hare["x"] = max(16, min(w - 16, hare["x"] + hare["dir"] * random.randint(2, 4)))
-        if hare["x"] <= 17 or hare["x"] >= w - 17: hare["dir"] *= -1
-        hare["y"] = terrain[hare["x"]] - 1
+        if w < 72 or h < 18: curses.endwin(); print("Terminal maximieren!"); return
+        if len(terrain) != w: terrain = make_terrain(w, h)
+        ent["hare"]["x"] = max(16, min(w - 16, ent["hare"]["x"] + ent["hare"]["dir"] * random.randint(2, 4)))
+        if ent["hare"]["x"] <= 17 or ent["hare"]["x"] >= w - 17: ent["hare"]["dir"] *= -1
+        ent["hare"]["y"] = terrain[ent["hare"]["x"]] - 1
+        if ent["undead"]["act"]: ent["undead"]["x"] = max(16, min(w - 16, ent["undead"]["x"] + random.choice([-1, 0, 1]))); ent["undead"]["y"] = terrain[ent["undead"]["x"]] - 1
+        elif random.random() < 0.25: ent["undead"] = {"act": True, "x": random.randint(20, w-20), "y": 10}
+        if ent["alien"]["act"]: ent["alien"]["x"] = max(20, min(w - 20, ent["alien"]["x"] + random.choice([-2, 2])))
+        elif random.random() < 0.25: ent["alien"] = {"act": True, "x": random.randint(22, w-22), "y": 6}
+        if len(ent["mines"]) < 2 and random.random() < 0.3: ent["mines"].append(random.randint(18, w - 18))
 
-        chaos_active = (turn % 4 == 0 or turn % 5 == 0)
-        pls = get_planets(w, h, turn)
-        p_y, m_y = terrain[5], terrain[w - 7]
-        hints = get_hint(w, h, 13, p_y - 2, st["ang"], st["pwr"], pls, anom, p_mult)
-        if not brutal["act"] and random.random() < 0.25:
-            brutal = {"act": True, "x": random.randint(w//3, w*2//3), "y": random.randint(5, h-10)}
-            msg = "BRUTALTRUPP: 'Macht das Tor frei! ICH BIN DER BRUTALTRUPP!'"
-
-        scr.erase()
-        c_lbl = "CHAOS-PERIODE!" if chaos_active else p_name
-        scr.addstr(0, 1, f" ZUG {turn} | {c_lbl} | DU:{st['php']}HP vs MIKA:{st['mhp']}HP | STROM:{st['power_grid']}% | LADUNG:{st['chg']} "[:w-2], curses.color_pair(4)|curses.A_BOLD)
-        scr.addstr(1, 2, f"Z:{st['z']:+d} ([A]/[D]) | E-Schild:{'AKTIV (-20% Strom/Zug)' if st['shield'] else 'AUS'} | {p_desc}"[:w-4])
-        for hx, hy in hints: scr.addstr(hy, hx, "·", curses.color_pair(1)|curses.A_DIM)
+        pls = get_planets(w, h, turn); p_y, m_y = terrain[5], terrain[w - 7]; scr.erase()
+        scr.addstr(0, 1, f" ZUG {turn} (ATOM IN:{max(0, 12-turn)}) | DU:{st['php']}HP vs MIKA:{st['mhp']}HP | STROM:{st['grid']}% | LDG:{st['chg']} "[:w-2], curses.color_pair(4)|curses.A_BOLD)
+        scr.addstr(1, 2, f"2.5D | Z:{st['z']:+d} ([A]/[D]) | E-Schild:{'AN' if st['shield'] else 'AUS'} | Seuche:{st['plague']} | DNA:[{dna[:6]}]"[:w-4])
         for p in pls:
-            if 4 < p["x"] < w-6 and 3 < p["y"] < terrain[p["x"]]-1: scr.addstr(p["y"], p["x"]-len(p["art"])//2, p["art"], curses.color_pair(p["col"])|curses.A_BOLD)
+            sk = (h - p["y"]) // 5
+            if 4 < p["x"] + sk < w-6 and 3 < p["y"] < terrain[p["x"]]-1: scr.addstr(p["y"], p["x"] + sk - len(p["art"])//2, p["art"], curses.color_pair(p["col"])|curses.A_BOLD)
         for a in anom:
-            ax, ay = int(a["x"]), int(a["y"])
-            if 4 < ax < w-6 and 3 < ay < terrain[ax]-1: s = "((◉))" if a["t"]=="SMBH" else "(●)"; scr.addstr(ay, ax-len(s)//2, s, curses.color_pair(3)|curses.A_BOLD)
-        if brutal["act"] and 6 < brutal["x"] < w-9: scr.addstr(brutal["y"], brutal["x"]-6, "[BRUTALTRUPP]", curses.color_pair(3)|curses.A_BOLD)
-
-        for x in range(2, w - 2):
+            ax, ay = int(a["x"]), int(a["y"]); sk = (h - ay) // 5
+            if 4 < ax + sk < w-6: scr.addstr(ay, ax + sk - 2, "((◉))", curses.color_pair(3)|curses.A_BOLD)
+        if ent["alien"]["act"] and 5 < ent["alien"]["x"] + (h-ent["alien"]["y"])//5 < w-8: scr.addstr(ent["alien"]["y"], ent["alien"]["x"] + (h-ent["alien"]["y"])//5 - 3, "<^>(V)", curses.color_pair(5)|curses.A_BOLD)
+        if ent["brutal"]["act"] and 6 < ent["brutal"]["x"] + (h-ent["brutal"]["y"])//5 < w-14: scr.addstr(ent["brutal"]["y"], ent["brutal"]["x"] + (h-ent["brutal"]["y"])//5 - 6, "[BRUTALTRUPP]", curses.color_pair(3)|curses.A_BOLD)
+        for x in range(2, w - 6):
             ty = terrain[x]
-            ch = "╬" if abs(x - fault_x) < 2 else "▄"
-            for fy in range(ty, h - 2): scr.addstr(fy, x, "█" if fy > ty else ch, curses.color_pair(4))
-
-        if 3 <= hare["y"] - 1:
-            scr.addstr(hare["y"] - 1, hare["x"], "(\\_/)", curses.color_pair(2)|curses.A_BOLD)
-            scr.addstr(hare["y"],     hare["x"], "(o.o)", curses.color_pair(2)|curses.A_BOLD)
-
-        scr.addstr(p_y - 1, 4, "◢■◣", curses.color_pair(1)|curses.A_BOLD); scr.addstr(m_y - 1, w - 8, "◢■◣", curses.color_pair(3)|curses.A_BOLD)
+            for fy in range(ty, h - 2):
+                sk = (h - fy) // 5
+                if x + sk < w - 2: scr.addstr(fy, x + sk, ("╲" if x > 0 and terrain[x] > terrain[x-1] else ("╱" if x < w-1 and terrain[x] > terrain[x+1] else "▄")) if fy == ty else "▓", curses.color_pair(4 if fy == ty else 1))
+        for sm in ent["mines"]:
+            sy = terrain[sm] - 1; sk = (h - sy) // 5
+            if 3 < sm + sk < w - 6: scr.addstr(sy, sm + sk - 2, "~[O]~", curses.color_pair(1)|curses.A_BOLD)
+        if ent["undead"]["act"] and 3 < ent["undead"]["x"] + (h-ent["undead"]["y"])//5 < w-6: scr.addstr(ent["undead"]["y"], ent["undead"]["x"] + (h-ent["undead"]["y"])//5 - 2, "[†_†]", curses.color_pair(4)|curses.A_BOLD)
+        hx, hy = ent["hare"]["x"], ent["hare"]["y"]; hsk = (h - hy) // 5
+        if 3 <= hy - 1 and hx + hsk < w - 7:
+            hc = curses.color_pair(3) if ent["hare"]["angry"] else curses.color_pair(2)
+            scr.addstr(hy - 1, hx + hsk, "(\\_/)", hc|curses.A_BOLD); scr.addstr(hy, hx + hsk, "(ò.ó)" if ent["hare"]["angry"] else "(o.o)", hc|curses.A_BOLD)
+        p_sk, m_sk = (h - p_y) // 5, (h - m_y) // 5
+        scr.addstr(p_y - 1, 4 + p_sk, "◢■◣", curses.color_pair(1)|curses.A_BOLD); scr.addstr(m_y - 1, min(w-5, w - 9 + m_sk), "◢■◣", curses.color_pair(3)|curses.A_BOLD)
         for i in range(st["pw"]):
-            if terrain[11] - 1 - i > 2: scr.addstr(terrain[11] - 1 - i, 10, "║║", curses.color_pair(1)|curses.A_BOLD)
+            wy = terrain[11] - 1 - i; wsk = (h - wy) // 5
+            if wy > 2: scr.addstr(wy, 10 + wsk, "║║", curses.color_pair(1)|curses.A_BOLD)
         if st["shield"]:
             for i in range(5):
-                if terrain[11] - 1 - i > 2: scr.addstr(terrain[11] - 1 - i, 13, ")))", curses.color_pair(5)|curses.A_BOLD)
+                wy = terrain[11] - 1 - i; wsk = (h - wy) // 5
+                if wy > 2: scr.addstr(wy, 13 + wsk, ")))", curses.color_pair(5)|curses.A_BOLD)
         for i in range(st["mw"]):
-            if terrain[w-12] - 1 - i > 2: scr.addstr(terrain[w-12] - 1 - i, w - 12, "║║", curses.color_pair(3)|curses.A_BOLD)
-
+            wy = terrain[w-12] - 1 - i; wsk = (h - wy) // 5
+            if wy > 2: scr.addstr(wy, min(w-4, w - 13 + wsk), "║║", curses.color_pair(3)|curses.A_BOLD)
         scr.addstr(2, 2, msg[:w-4], curses.color_pair(2)|curses.A_BOLD)
         scr.addstr(h - 2, 2, f" Winkel:{st['ang']}° | Schub:{st['pwr']}% | Z:{st['z']:+d} | [TAB] {anames[a_idx]} "[:w-4])
-        scr.addstr(h - 1, 2, " [SPACE] Feuern | [B] Mauer (+1) | [E] E-Schild | [T] Beben | [Q] Kill-Switch "[:w-4]); scr.refresh()
+        scr.addstr(h - 1, 2, " [SPACE] Feuern | [B] Mauer (+1) | [E] E-Schild | [Q] Kill-Switch "[:w-4]); scr.refresh()
 
         k = scr.getch()
         if k in (ord('q'), ord('Q'), 27): return
@@ -164,59 +153,55 @@ def main(scr):
         elif k in (ord('d'), ord('D')): st["z"] = min(4, st["z"]+1); continue
         elif k in (9, ord('w'), ord('W')): a_idx = (a_idx+1)%len(akeys); continue
         elif k in (ord('e'), ord('E')):
-            if not st["shield"] and st["power_grid"] < 20:
-                msg = "KESSELFLICKER SCHIMPFT: 'Kruzituerken, koa Strom mehr im Reaktor fuer den Schild!'"; continue
-            st["shield"] = not st["shield"]
-            msg = "ENERGIESCHILD HOCHGEFAHREN! (Verbraucht 20% Strom pro Zug)" if st["shield"] else "Energieschild abgeschaltet (Reaktor laedt auf)."; continue
-        elif k in (ord('t'), ord('T')):
-            terrain, fault_x = make_terrain(w, h); play_sound(scr, "QUAKE")
-            msg = "TEKTONIK-BEBEN! " + random.choice(SCHIMPFE); continue
-
+            if not st["shield"] and st["grid"] < 20: msg = "*Hrmph.* No bloody power left!"; continue
+            st["shield"] = not st["shield"]; msg = "*Bzzzz!* E-Shield up (-20% grid/turn)."; continue
         done = False
         if k in (ord('b'), ord('B')):
-            if st["pw"] < 5: st["pw"] += 1; play_sound(scr, "HIT"); msg = "KESSELFLICKER: 'Mauer gflickt (+1)! Wehe der Hase frisst den Moertel!'"; done = True
-            else: msg = "Mauer steht schon felsenfest (5)!"
+            if st["pw"] < 5: st["pw"] += 1; beep_fx("HIT"); msg = "*Grunts* Wall patched (+1). Och aye!"; done = True
+            else: msg = "*Snort.* Wall's full, ye wee bampot!"
         elif k == ord(' '):
             sel = akeys[a_idx]
-            if sel in ("JUPITER", "SATURN") and st["chg"] <= 0: msg = "KESSELFLICKER SCHIMPFT: 'Sakrament, erst MIKAs Mauer treffen fuer Ladung!'"; continue
+            if sel in ("JUPITER", "SATURN") and st["chg"] <= 0: msg = "*Wheeze.* No charge! Hit MIKA's wall first!"; continue
             if sel in ("JUPITER", "SATURN"): st["chg"] -= 1
-            res, _, _, fz = shoot(scr, w, h, 14, p_y - 2, st["ang"], st["pwr"], st["z"], sel, st["pw"], st["mw"], st["shield"], pls, anom, chaos_active, brutal, hare, terrain, p_mult)
-            play_sound(scr, "HIT")
-            if res == "BRUTAL": anom.clear(); st["mw"] = max(0, st["mw"]-2); st["chg"] += 2; msg = "BRUTALTRUPP: 'ICH BIN DER BRUTALTRUPP!' -> Singularitaeten weg & +2 Ladungen!"
-            elif res == "HARE_SCARED": st["pwr"] = max(25, st["pwr"]-10); msg = random.choice(SCHIMPFE)
+            res, _, _, fz = shoot(scr, w, h, 14, p_y - 2, st["ang"], st["pwr"], st["z"], sel, st["pw"], st["mw"], st["shield"], pls, anom, ent, terrain)
+            beep_fx("HIT")
+            if res == "HARE":
+                if sel == "ANTIOCH": ent["hare"]["angry"] = False; st["mhp"] -= 1; msg = "1... 2... 5 – DREI, SIR! Antiochia-Bombe erlegt den Killerhasen! (-1 HP MIKA)"
+                else: ent["hare"]["angry"] = True; st["php"] -= 1; st["pw"] = max(0, st["pw"]-2); msg = "KILLERHASE (ò.ó) GREIFT AN! *Squeak-CHOMP!* (-1 HP & -2 Mauer!)"
+            elif res == "SOAP_MINE": st["ang"] = random.randint(20, 75); st["pwr"] = random.randint(30, 90); msg = "SEIFENMINE ~[O]~ EXPLODIERT! *Squelch-SLIP!* Ziel verstellt!"
+            elif res == "UNDEAD":
+                if random.random() < 0.5: st["chg"] += 2; st["pw"] = min(5, st["pw"]+1); msg = "UNTOTER [†_†] RUECKBLEIB-BONUS: +2 Ladungen & +1 Mauer!"
+                else: st["php"] -= 1; msg = "UNTOTER [†_†] HAT SCHLECHTE LAUNE: *Groan-BITE!* (-1 HP)"
+            elif res == "ALIEN": st["grid"] = 100; st["chg"] += 1; msg = "VENUS-ALIEN-INDIANER <^>(V): Strom 100% & +1 Ladung!"
+            elif res == "BRUTAL": anom.clear(); st["mw"] = max(0, st["mw"]-2); st["chg"] += 2; msg = "BRUTALTRUPP: 'ICH BIN DER BRUTALTRUPP!' -> Singularitaeten weg!"
             elif res.startswith("MWALL"):
-                u = res.split(":")[1]; dmg = 4 if u=="SATURN" else (3 if u in ("JUPITER", "JET") else 1)
-                st["mw"] = max(0, st["mw"]-dmg); st["chg"] += 1; msg = f"SCHILD-TREFFER (-{dmg})! +1 Ladung!"
-            elif res == "MIKA": st["mhp"] -= 1; msg = f"TREFFER AUF MIKA (Z={fz:.1f})! (-1 HP)"
-            elif res == "SMBH": msg = "KOLLAPS! SUPERMASSEREICHES SCHWARZES LOCH ((◉)) entstanden!"
-            elif res == "DWARF": msg = "VERGLUEHT: Weisser Zwerg – nix passiert."
-            else: msg = random.choice(SCHIMPFE)
+                u = res.split(":")[1]; dmg = 5 if u=="ANTIOCH" else (4 if u in ("SATURN", "KUH") else (3 if u=="JUPITER" else 1))
+                st["mw"] = max(0, st["mw"]-dmg); st["chg"] += 1
+                if u in ("KUH", "MUELL"): st["plague"] = 3; msg = f"MUUUH / SEUCHE! Mauer -{dmg} & 3 Zuege Seuchen-Malus!"
+                else: msg = f"SCHILD-TREFFER (-{dmg})! +1 Ladung | {random.choice(GRUMBLES)}"
+            elif res == "MIKA": st["mhp"] -= 1; msg = "TREFFER AUF MIKA! (-1 HP) *Cheering in Scottish*"
+            else: msg = random.choice(GRUMBLES)
             done = True
 
         if done and st["mhp"] > 0:
             time.sleep(0.35); turn += 1
-            # Strom-Verbrauch fuer Energieschild oder Regeneration
+            if st["plague"] > 0: st["plague"] -= 1; st["mw"] = max(0, st["mw"] - 1); msg += " | SEUCHE FRISST AN MIKAS MAUER (-1)!"
             if st["shield"]:
-                st["power_grid"] -= 20
-                if st["power_grid"] <= 0:
-                    st["power_grid"] = 0; st["shield"] = False
-                    msg += " | STROMAUSFALL: E-Schild zusammengebrochen!"
+                st["grid"] -= 20
+                if st["grid"] <= 0: st["grid"] = 0; st["shield"] = False; msg += " | *Fizzle* E-Schild tot!"
+            else: st["grid"] = min(100, st["grid"] + 15)
+            if turn >= 12 and turn % 2 == 0:
+                beep_fx("NUKE"); blast_crater(terrain, w // 2, 14, 6, h - 2); st["pw"] = max(0, st["pw"] - 2); st["mw"] = max(0, st["mw"] - 2)
+                msg += " | ☢ ATOM-PENALTY (ZUG 12+): Fallout verwuestet das Relief!"
+            if st["mw"] == 0 and random.random() < 0.45: st["mw"] += 1; msg += " | *Mutter* MIKA flickt ihre Mauer."
             else:
-                st["power_grid"] = min(100, st["power_grid"] + 15)
+                rm, _, _, _ = shoot(scr, w, h, w-14, terrain[w-7]-2, random.randint(120, 148), random.randint(55, 88), random.choice([-1, 0, 0, 1]), "METEOR", st["pw"], st["mw"], st["shield"], pls, anom, ent, terrain)
+                if rm == "PSHIELD": beep_fx("HIT"); msg += " | *ZAP!* E-Schild verdampft MIKAs Schuss!"
+                elif rm == "PWALL": st["pw"] = max(0, st["pw"]-1); beep_fx("HIT"); msg += " | *CRACK!* Mauer -1!"
+                elif rm == "PLAYER": st["php"] -= 1; beep_fx("HIT"); msg += " | " + random.choice(GRUMBLES)
 
-            if turn % 3 == 0:
-                p_name, p_mult, p_desc = random.choice(PARADOX_MODES)
-                terrain, fault_x = make_terrain(w, h); play_sound(scr, "QUAKE")
-                msg += f" | {p_name}!"
-
-            if st["mw"] == 0 and random.random() < 0.45: st["mw"] += 1; msg += " | MIKA flickt ihre Mauer!"
-            else:
-                rm, _, _, _ = shoot(scr, w, h, w-14, terrain[w-7]-2, random.randint(120, 148), random.randint(55, 88), random.choice([-1, 0, 0, 1]), "METEOR", st["pw"], st["mw"], st["shield"], pls, anom, chaos_active, brutal, hare, terrain, p_mult)
-                if rm == "PSHIELD": play_sound(scr, "HIT"); msg += " | DEIN E-SCHILD HAT MIKAS SCHUSS VERDAMPFT!"
-                elif rm == "PWALL": st["pw"] = max(0, st["pw"]-1); play_sound(scr, "HIT"); msg += " | MIKA trifft deine Mauer (-1)!"
-                elif rm == "PLAYER": st["php"] -= 1; play_sound(scr, "HIT"); msg += " | " + random.choice(SCHIMPFE)
-
-    scr.erase(); et = "SIEG IM PARADOX-KOSMOS!" if st["mhp"] <= 0 else "MIKA HAT GEWONNEN!"
+    scr.erase(); et = "VICTORY! *Bagpipes playing*" if st["mhp"] <= 0 else "DEFEAT! *Loud British Sigh*"
     scr.addstr(h//2, max(2, (w-len(et))//2), et, curses.A_BOLD); scr.addstr(h//2+2, max(2, (w-30)//2), "Taste druecken..."); scr.refresh(); scr.getch()
 
-if __name__ == "__main__": curses.wrapper(main)
+if __name__ == "__main__":
+    curses.wrapper(main)
