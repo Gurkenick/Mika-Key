@@ -4,204 +4,120 @@ import math
 import random
 from mika_core.cell_guard import CellCheckpointGuard
 
-def simulate_cosmic_shot(stdscr, w, h, start_x, start_y, angle_deg, power, ammo_type, p_wall, m_wall, anomalies):
-    # Flugbahn-Berechnung mit Zeitstadien (Sonne -> Kollaps -> Schwarzes Loch / Neutronenstern)
+BRUTAL_QUOTES = [
+    "BRUTAL-TYP: 'Ich bin nicht der Brutaltrupp, ich komme nur vom Brutaltrupp!'",
+    "BRUTAL-TYP: 'Offiziell bin ich nur der Bote vom Brutaltrupp...'",
+    "BRUTAL-TYP: 'Keine Sorge, ich vertrete nur den Brutaltrupp. In Personalunion.'"
+]
+
+def generate_constellation(w, h, turn):
+    # Berechnet die reale Position der Planeten (Venus, Mars, Jupiter, Saturn) je nach Zug
+    cx, cy = w // 2, h // 2
+    bodies = [
+        {"name": "VENUS", "sym": "(V)", "mass": 1.1, "r_x": w * 0.16, "r_y": h * 0.18, "speed": 0.45, "z": 0.0},
+        {"name": "MARS", "sym": "(M)", "mass": 0.9, "r_x": w * 0.24, "r_y": h * 0.22, "speed": 0.32, "z": -1.0},
+        {"name": "JUPITER", "sym": "(J)", "mass": 2.6, "r_x": w * 0.32, "r_y": h * 0.26, "speed": 0.18, "z": 1.0},
+        {"name": "SATURN", "sym": "-(S)-", "mass": 2.1, "r_x": w * 0.38, "r_y": h * 0.28, "speed": 0.12, "z": 0.0}
+    ]
+    planets = []
+    for idx, b in enumerate(bodies):
+        ang = (turn * b["speed"]) + (idx * 1.55)
+        px = int(round(cx + math.cos(ang) * b["r_x"]))
+        py = int(round(cy + math.sin(ang) * b["r_y"] * 0.75))
+        planets.append({"name": b["name"], "sym": b["sym"], "mass": b["mass"], "x": px, "y": py, "z": b["z"]})
+
+    # Berechne Konstellations-Spannung (stehen Jupiter & Saturn nah beieinander = Konjunktion!)
+    dist_js = math.hypot(planets[2]["x"] - planets[3]["x"], planets[2]["y"] - planets[3]["y"])
+    if dist_js < w * 0.18:
+        mode = "KONJUNKTION (Gebündelter Gravitations-Sog, ruhige Bahn)"
+        tide_noise = 0.003
+    else:
+        mode = "QUADRATUR (Gezeiten-Wirbel zwischen den Planeten)"
+        tide_noise = 0.009
+    return planets, mode, tide_noise
+
+def simulate_constellation_shot(stdscr, w, h, start_x, start_y, angle_deg, power, z_aim, ammo, p_wall, m_wall, planets, anomalies, tide_noise, brutal_guy, weird_obj):
     rad = math.radians(angle_deg)
-    vx = math.cos(rad) * (power * 0.045)
-    vy = -math.sin(rad) * (power * 0.032)
-    x, y = float(start_x), float(start_y)
-    gravity = 0.038
-    flight_ticks = 0
-    stage = "STABIL"
+    vx = math.cos(rad) * (power * 0.060)
+    vy = -math.sin(rad) * (power * 0.035)
+    vz = (z_aim * 0.04)
+    x, y, z = float(start_x), float(start_y), 0.0
+    gravity = 0.034
+    ticks = 0
 
     while 2 <= x <= w - 3 and 2 <= y <= h - 3:
-        flight_ticks += 1
+        ticks += 1
+        # Leichtes Gezeiten-Rauschen abhaengig von der Planetenstellung
+        vx += random.uniform(-tide_noise, tide_noise)
+        vy += random.uniform(-tide_noise * 0.6, tide_noise * 0.6)
 
-        # Sternen-Evolution waehrend des Flugs!
-        if ammo_type == "INSTABILE_SONNE" and flight_ticks == 22:
-            stage = "SUPERNOVA -> SCHWARZES LOCH"
-            anomalies.append({"x": x, "y": y, "mass": 2.4, "type": "BH"})
-            return "COLLAPSED_BH", int(x), int(y), stage
-        elif ammo_type == "NEUTRONEN_KERN" and flight_ticks == 18:
-            stage = "PULSAR-BESCHLEUNIGUNG"
-            vx *= 1.35
+        if ammo == "INSTABILE_SONNE" and ticks == 28:
+            anomalies.append({"x": x, "y": y, "z": z, "mass": 2.8})
+            return "COLLAPSED_BH", int(x), int(y), z
 
-        # Einfluss bestehender Schwarzer Loecher im All
-        for a in anomalies:
-            rx, ry = a["x"] - x, a["y"] - y
-            dist_sq = rx * rx + ry * ry
-            if 1.5 < dist_sq < 180.0:
-                dist = math.sqrt(dist_sq)
-                pull = (a["mass"] * 0.12) / dist_sq
-                vx += pull * (rx / dist)
-                vy += pull * (ry / dist)
+        # Gravitation der sichtbaren Planeten + Schwarzen Loecher
+        for body in planets + anomalies:
+            rx, ry, rz = body["x"] - x, body["y"] - y, body["z"] - z
+            d_sq = rx*rx + ry*ry + rz*rz
+            if 2.5 < d_sq < 260.0:
+                d = math.sqrt(d_sq)
+                pull = (body["mass"] * 0.11) / d_sq
+                vx += pull * (rx / d)
+                vy += pull * (ry / d)
+                vz += pull * (rz / d)
 
         vy += gravity
         x += vx
         y += vy
+        z = max(-5.0, min(5.0, z + vz))
         ix, iy = int(round(x)), int(round(y))
 
-        # Treffer-Pruefung auf Barrieren & Schuetzen (Links = Spieler bei x=6, Rechts = MIKA bei x=w-7)
-        if iy >= h - 6:
-            # Rechte Seite (MIKA & Barrieren bei w-11 bis w-9)
-            if w - 12 <= ix <= w - 9 and m_wall > 0:
-                return "HIT_M_WALL", ix, iy, stage
+        if brutal_guy["active"] and abs(ix - brutal_guy["x"]) <= 4 and abs(iy - brutal_guy["y"]) <= 2:
+            brutal_guy["active"] = False
+            return "HIT_BRUTAL_GUY", ix, iy, z
+
+        if weird_obj["active"] and abs(ix - weird_obj["x"]) <= 3 and abs(iy - weird_obj["y"]) <= 2:
+            weird_obj["active"] = False
+            return "HIT_WEIRD_OBJ", ix, iy, z
+
+        z_tol = 2.6 if ammo == "SATURN" else 1.6
+        if iy >= h - 6 and abs(z) <= z_tol:
+            if w - 14 <= ix <= w - 10 and m_wall > 0:
+                return "HIT_M_WALL", ix, iy, z
             if w - 8 <= ix <= w - 5:
-                return "HIT_MIKA", ix, iy, stage
-            # Linke Seite (Spieler & Barrieren bei 8 bis 11)
-            if 8 <= ix <= 11 and p_wall > 0:
-                return "HIT_P_WALL", ix, iy, stage
+                return "HIT_MIKA", ix, iy, z
+            if 9 <= ix <= 13 and p_wall > 0:
+                return "HIT_P_WALL", ix, iy, z
             if 4 <= ix <= 7:
-                return "HIT_PLAYER", ix, iy, stage
+                return "HIT_PLAYER", ix, iy, z
 
-        # Flugbahn kurz zeichnen
-        sym = "☀" if ammo_type == "INSTABILE_SONNE" else ("✦" if ammo_type == "NEUTRONEN_KERN" else "●")
-        stdscr.addstr(iy, ix, sym, curses.color_pair(2) | curses.A_BOLD)
+        sym = "-(O)-" if ammo == "SATURN" else ("(J)" if ammo == "JUPITER" else ("☀" if ammo == "INSTABILE_SONNE" else ("●" if z <= 1.0 else "·")))
+        col = curses.color_pair(2) if abs(z) <= 1.6 else curses.color_pair(1)
+        if 2 <= ix <= w - 6:
+            stdscr.addstr(iy, ix, sym, col | curses.A_BOLD)
         stdscr.refresh()
-        time.sleep(0.022)
+        time.sleep(0.015)
 
-    return "MISS", int(x), int(y), stage
+    return "MISS", int(x), int(y), z
 
-def run_siege(stdscr):
-    curses.curs_set(0)
-    curses.start_color()
-    curses.use_default_colors()
-    curses.init_pair(1, curses.COLOR_CYAN, -1)
-    curses.init_pair(2, curses.COLOR_YELLOW, -1)
-    curses.init_pair(3, curses.COLOR_RED, -1)
-    curses.init_pair(4, curses.COLOR_GREEN, -1)
-
-    guard = CellCheckpointGuard()
-    dna = guard.register_dna("GRAVITY_SIEGE", "COSMIC_ARTILLERY_V1")
-
-    p_hp, m_hp = 3, 3
-    p_wall, m_wall = 3, 3
-    angle, power = 45, 55
-    ammo_list = ["KOMET (Schnell)", "INSTABILE_SONNE (Wird Schwarzes Loch)", "NEUTRONEN_KERN (Schwer)"]
-    ammo_keys = ["KOMET", "INSTABILE_SONNE", "NEUTRONEN_KERN"]
-    ammo_idx = 0
-    anomalies = []
-    status_msg = "Waehle Winkel, Kraft & Himmelskoerper – oder druecke [B] zum Mauer-Aufbau!"
-
-    while p_hp > 0 and m_hp > 0:
-        max_y, max_x = stdscr.getmaxyx()
-        w, h = min(84, max_x - 2), min(24, max_y - 2)
-        if w < 56 or h < 18:
-            curses.endwin()
-            print("Terminal zu klein (mind. 60x20)!")
-            return
-
-        stdscr.erase()
-        hdr = f" MIKA GRAVITY-SIEGE | DU: {p_hp}HP (Mauer:{p_wall}) vs MIKA: {m_hp}HP (Mauer:{m_wall}) | DNA:[{dna[:8]}] "
-        stdscr.attron(curses.color_pair(4) | curses.A_BOLD)
-        stdscr.addstr(0, 1, hdr[:w-2])
-        stdscr.attroff(curses.color_pair(4) | curses.A_BOLD)
-
-        for y in range(1, h):
-            stdscr.addstr(y, 1, "┃")
-            stdscr.addstr(y, w - 2, "┃")
-        stdscr.addstr(1, 1, "┏" + "━" * (w - 4) + "┓")
-        stdscr.addstr(h - 3, 2, "═" * (w - 4))
-
-        # Entstandene Schwarze Loecher im All zeichnen
-        for a in anomalies:
-            ax, ay = int(a["x"]), int(a["y"])
-            if 2 < ax < w - 3 and 2 < ay < h - 4:
-                stdscr.attron(curses.color_pair(3) | curses.A_BOLD)
-                stdscr.addstr(ay, ax - 1, "(●)")
-                stdscr.attroff(curses.color_pair(3) | curses.A_BOLD)
-
-        # Spieler (Links) & Barriere
-        stdscr.attron(curses.color_pair(1) | curses.A_BOLD)
-        stdscr.addstr(h - 4, 5, "[DU]")
-        for i in range(p_wall):
-            stdscr.addstr(h - 4 - i, 10, "█")
-        stdscr.attroff(curses.color_pair(1) | curses.A_BOLD)
-
-        # MIKA (Rechts) & Barriere
-        stdscr.attron(curses.color_pair(3) | curses.A_BOLD)
-        stdscr.addstr(h - 4, w - 9, "[MIKA]")
-        for i in range(m_wall):
-            stdscr.addstr(h - 4 - i, w - 11, "█")
-        stdscr.attroff(curses.color_pair(3) | curses.A_BOLD)
-
-        ctrl = f" Winkel:[{angle}°] (Hoch/Runter) | Kraft:[{power}%] (Links/Rechts) | Munition:[{ammo_list[ammo_idx]}] (Tab) "
-        stdscr.addstr(h - 2, 2, ctrl[:w-4])
-        stdscr.addstr(h - 1, 2, " [SPACE] Feuern  |  [B] Schutzmauer aufbauen (+1)  |  [Q] Kill-Switch ")
-        stdscr.addstr(2, 3, status_msg[:w-6], curses.color_pair(2))
-        stdscr.refresh()
-
-        k = stdscr.getch()
-        if k in (ord('q'), ord('Q'), 27):
-            return
-        elif k == curses.KEY_UP:
-            angle = min(80, angle + 3)
-            continue
-        elif k == curses.KEY_DOWN:
-            angle = max(15, angle - 3)
-            continue
-        elif k == curses.KEY_RIGHT:
-            power = min(95, power + 3)
-            continue
-        elif k == curses.KEY_LEFT:
-            power = max(25, power - 3)
-            continue
-        elif k in (9, ord('w'), ord('W')):
-            ammo_idx = (ammo_idx + 1) % len(ammo_list)
-            continue
-
-        # SPIELER-AKTION: Entweder Mauer bauen [B] ODER Feuern [SPACE]
-        turn_done = False
-        if k in (ord('b'), ord('B')):
-            if p_wall < 4:
-                p_wall += 1
-                status_msg = "VERTEIDIGUNG: Du hast deine Schutzbarriere um 1 Schicht verstaerkt!"
-                turn_done = True
-            else:
-                status_msg = "Deine Schutzbarriere hat bereits die maximale Hoehe (4)!"
-        elif k == ord(' '):
-            selected = ammo_keys[ammo_idx]
-            res, hx, hy, stg = simulate_cosmic_shot(stdscr, w, h, 12, h - 5, angle, power, selected, p_wall, m_wall, anomalies)
-            if res == "HIT_M_WALL":
-                dmg = 2 if selected == "NEUTRONEN_KERN" else 1
-                m_wall = max(0, m_wall - dmg)
-                status_msg = f"TREFFER! MIKAs Barriere beschaedigt (-{dmg})!"
-            elif res == "HIT_MIKA":
-                m_hp -= 1
-                status_msg = "DIREKTTREFFER AUF MIKA! (-1 HP)"
-            elif res == "COLLAPSED_BH":
-                status_msg = "SUPERNOVA! Deine Sonne ist zu einem Schwarzen Loch kollabiert!"
-            else:
-                status_msg = "Schuss flog ins tiefe All..."
-            turn_done = True
-
-        # MIKAS GEGENZUG (Strategische Balance: Baut Mauer bei Schaden oder feuert zurueck)
-        if turn_done and m_hp > 0:
-            time.sleep(0.5)
-            if m_wall == 0 and random.random() < 0.65:
-                m_wall += 1
-                status_msg += " | MIKA baut ihre Schutzbarriere wieder auf!"
-            else:
-                m_ang = random.randint(125, 150)
-                m_pow = random.randint(48, 72)
-                m_ammo = random.choice(["KOMET", "NEUTRONEN_KERN"])
-                res_m, _, _, _ = simulate_cosmic_shot(stdscr, w, h, w - 13, h - 5, m_ang, m_pow, m_ammo, p_wall, m_wall, anomalies)
-                if res_m == "HIT_P_WALL":
-                    p_wall = max(0, p_wall - 1)
-                    status_msg += " | MIKA trifft deine Barriere (-1)!"
-                elif res_m == "HIT_PLAYER":
-                    p_hp -= 1
-                    status_msg += " | MIKA trifft deine Stellung (-1 HP)!"
-
-    stdscr.erase()
-    end_txt = "SIEG! DU HAST DIE KOSMISCHE STELLUNG BEHAUPTET!" if m_hp <= 0 else "MIKA HAT DIE STELLUNG UEBERNOMMEN!"
-    stdscr.addstr(h // 2, max(2, (w - len(end_txt)) // 2), end_txt, curses.A_BOLD)
-    stdscr.addstr(h // 2 + 2, max(2, (w - 30) // 2), "Druecke eine Taste zum Beenden...")
-    stdscr.refresh()
-    stdscr.getch()
-
-if __name__ == "__main__":
-    curses.wrapper(run_siege)
+def apply_weird_object_effect(state: dict) -> str:
+    # Ambivalente Boni oder Mali beim Treffen eines komischen Raumzeit-Objekts [???]
+    outcomes = [
+        ("BONUS_CHARGE", "BONUS (Morgenstern-Relikt): +2 Planeten-Ladungen fuer Jupiter/Saturn!"),
+        ("BONUS_WALL", "BONUS (Quanten-Reparatur): Deine Schutzbarriere waechst um +2!"),
+        ("MALUS_WIND", "MALUS (Sonnensturm-Echo): Deine Ziel-Kalibrierung wurde verstellt!"),
+        ("MALUS_CRACK", "MALUS (Dunkle Materie): 1 Schicht deiner eigenen Mauer broeckelt ab!")
+    ]
+    code, text = random.choice(outcomes)
+    if code == "BONUS_CHARGE":
+        state["charges"] += 2
+    elif code == "BONUS_WALL":
+        state["p_wall"] = min(5, state["p_wall"] + 2)
+    elif code == "MALUS_WIND":
+        state["angle"] = max(20, min(75, state["angle"] + random.choice([-12, 12])))
+    elif code == "MALUS_CRACK":
+        state["p_wall"] = max(0, state["p_wall"] - 1)
+    return text
 
 def run_siege_3d(stdscr):
     curses.curs_set(0)
@@ -213,75 +129,55 @@ def run_siege_3d(stdscr):
     curses.init_pair(4, curses.COLOR_GREEN, -1)
 
     guard = CellCheckpointGuard()
-    dna = guard.register_dna("GRAVITY_SIEGE_3D", "SATURN_10M_RING_ENGINE_V2")
+    dna = guard.register_dna("CONSTELLATION_SIEGE", "PLANETARY_ALIGNMENT_V4")
 
-    p_hp, m_hp = 3, 3
-    p_wall, m_wall = 4, 4
-    angle, power, z_aim = 45, 62, 0
-    planet_charges = 0  # Wird NUR durch Mauer-Treffer aufgeladen!
-
+    state = {"p_hp": 3, "m_hp": 3, "p_wall": 4, "m_wall": 4, "angle": 45, "power": 68, "z": 0, "charges": 0}
+    turn = 1
     ammo_keys = ["METEOR", "INSTABILE_SONNE", "JUPITER", "SATURN"]
     ammo_names = [
         "METEOR (Frei)",
         "INSTABILE SONNE -> Schwarzes Loch (Frei)",
-        "JUPITER [3x Schaden] (Kostet 1 Mauer-Treffer)",
-        "SATURN [10m-Ring-Klinge] (Kostet 1 Mauer-Treffer)"
+        "JUPITER [3x Schaden] (1 Ladung)",
+        "SATURN [10m-Ring-Klinge] (1 Ladung)"
     ]
     ammo_idx = 0
     anomalies = []
-    status_msg = "Tipp: Triff MIKAs Mauer mit einem Meteor, um Jupiter oder Saturn (10m-Ringe) freizuschalten!"
+    brutal_guy = {"active": False, "x": 40, "y": 10}
+    weird_obj = {"active": True, "x": 50, "y": 8}
+    status_msg = "Nutze die Planetenstellung fuer Swing-Bys oder triff [???] fuer Boni/Mali!"
 
-def run_siege_3d(stdscr):
-    curses.curs_set(0)
-    curses.start_color()
-    curses.use_default_colors()
-    curses.init_pair(1, curses.COLOR_CYAN, -1)
-    curses.init_pair(2, curses.COLOR_YELLOW, -1)
-    curses.init_pair(3, curses.COLOR_RED, -1)
-    curses.init_pair(4, curses.COLOR_GREEN, -1)
-
-    guard = CellCheckpointGuard()
-    dna = guard.register_dna("GRAVITY_SIEGE_3D", "SATURN_10M_RING_ENGINE_V2")
-
-    p_hp, m_hp = 3, 3
-    p_wall, m_wall = 4, 4
-    angle, power, z_aim = 45, 62, 0
-    planet_charges = 0  # Wird NUR durch Mauer-Treffer aufgeladen!
-
-    ammo_keys = ["METEOR", "INSTABILE_SONNE", "JUPITER", "SATURN"]
-    ammo_names = [
-        "METEOR (Frei)",
-        "INSTABILE SONNE -> Schwarzes Loch (Frei)",
-        "JUPITER [3x Schaden] (Kostet 1 Mauer-Treffer)",
-        "SATURN [10m-Ring-Klinge] (Kostet 1 Mauer-Treffer)"
-    ]
-    ammo_idx = 0
-    anomalies = []
-    status_msg = "Tipp: Triff MIKAs Mauer mit einem Meteor, um Jupiter oder Saturn (10m-Ringe) freizuschalten!"
-
-    while p_hp > 0 and m_hp > 0:
+    while state["p_hp"] > 0 and state["m_hp"] > 0:
         max_y, max_x = stdscr.getmaxyx()
         w, h = max_x - 2, max_y - 2
         if w < 68 or h < 18:
             curses.endwin()
-            print("Bitte Terminal-Fenster breiter ziehen (mind. 72x20)!")
+            print("Bitte Terminal-Fenster maximieren (mind. 72x20)!")
             return
 
+        planets, const_mode, tide_noise = generate_constellation(w, h, turn)
+
+        if not brutal_guy["active"] and random.random() < 0.25:
+            brutal_guy = {"active": True, "x": random.randint(w // 3, (w * 2) // 3), "y": random.randint(5, h - 8)}
+            status_msg = random.choice(BRUTAL_QUOTES)
+
+        if not weird_obj["active"] and random.random() < 0.45:
+            weird_obj = {"active": True, "x": random.randint(w // 4, (w * 3) // 4), "y": random.randint(4, h - 7)}
+
         stdscr.erase()
-        hdr = f" GRAVITY-SIEGE 3D | DU:{p_hp}HP (Mauer:{p_wall}) vs MIKA:{m_hp}HP (Mauer:{m_wall}) | PLANETEN-LADUNG: {planet_charges} "
+        hdr = f" ZUG {turn} | {const_mode} | DU:{state['p_hp']}HP (Mauer:{state['p_wall']}) vs MIKA:{state['m_hp']}HP (Mauer:{state['m_wall']}) "
         stdscr.attron(curses.color_pair(4) | curses.A_BOLD)
         stdscr.addstr(0, 1, hdr[:w-2])
         stdscr.attroff(curses.color_pair(4) | curses.A_BOLD)
 
-        for y in range(1, h):
-            stdscr.addstr(y, 1, "┃")
-            stdscr.addstr(y, w - 2, "┃")
-        stdscr.addstr(1, 1, "┏" + "━" * (w - 4) + "┓")
+        stdscr.addstr(1, 2, f"Planeten-Ladung: {state['charges']} | 3D-Tiefe Z: {state['z']:+d} ([A]/[D]) | DNA:[{dna[:8]}]")
         stdscr.addstr(h - 3, 2, "═" * (w - 4))
 
-        # 3D-Raumtiefe-Indikator in der Mitte
-        z_bar = list("[-5..-3..-1..0..+1..+3..+5]")
-        stdscr.addstr(2, max(3, (w - len(z_bar)) // 2), f"3D-TIEFE Z: {z_aim:+d} (Tasten [A]/[D]) | DNA:[{dna[:8]}]")
+        # Sichtbare Planeten der aktuellen Konstellation zeichnen
+        for p in planets:
+            if 3 < p["x"] < w - 5 and 3 < p["y"] < h - 4:
+                stdscr.attron(curses.color_pair(1) | curses.A_BOLD)
+                stdscr.addstr(p["y"], p["x"] - 1, p["sym"])
+                stdscr.attroff(curses.color_pair(1) | curses.A_BOLD)
 
         for a in anomalies:
             ax, ay = int(a["x"]), int(a["y"])
@@ -290,45 +186,58 @@ def run_siege_3d(stdscr):
                 stdscr.addstr(ay, ax - 1, "(●)")
                 stdscr.attroff(curses.color_pair(3) | curses.A_BOLD)
 
-        # Weit auseinanderliegende 3D-Stellungen
+        if weird_obj["active"]:
+            wx, wy = weird_obj["x"], weird_obj["y"]
+            if 3 < wx < w - 5 and 3 < wy < h - 4:
+                stdscr.attron(curses.color_pair(2) | curses.A_BOLD)
+                stdscr.addstr(wy, wx - 2, "[???]")
+                stdscr.attroff(curses.color_pair(2) | curses.A_BOLD)
+
+        if brutal_guy["active"]:
+            bx, by = brutal_guy["x"], brutal_guy["y"]
+            if 5 < bx < w - 8 and 3 < by < h - 4:
+                stdscr.attron(curses.color_pair(3) | curses.A_BOLD)
+                stdscr.addstr(by, bx - 5, "[BRUTAL-TYP]")
+                stdscr.attroff(curses.color_pair(3) | curses.A_BOLD)
+
         stdscr.attron(curses.color_pair(1) | curses.A_BOLD)
-        stdscr.addstr(h - 4, 4, "[DU]")
-        for i in range(p_wall):
+        stdscr.addstr(h - 4, 3, "[DU]")
+        for i in range(state["p_wall"]):
             stdscr.addstr(h - 4 - i, 10, "██")
         stdscr.attroff(curses.color_pair(1) | curses.A_BOLD)
 
         stdscr.attron(curses.color_pair(3) | curses.A_BOLD)
-        stdscr.addstr(h - 4, w - 9, "[MIKA]")
-        for i in range(m_wall):
+        stdscr.addstr(h - 4, w - 8, "[MIKA]")
+        for i in range(state["m_wall"]):
             stdscr.addstr(h - 4 - i, w - 12, "██")
         stdscr.attroff(curses.color_pair(3) | curses.A_BOLD)
 
-        stdscr.addstr(3, 3, status_msg[:w-6], curses.color_pair(2))
-        ctrl = f" Winkel:{angle}° (Hoch/Runter) | Schub:{power}% (Links/Rechts) | Tiefe Z:{z_aim:+d} (A/D) | [TAB] {ammo_names[ammo_idx]} "
+        stdscr.addstr(2, 2, status_msg[:w-4], curses.color_pair(2) | curses.A_BOLD)
+        ctrl = f" Winkel:{state['angle']}° (Hoch/Runter) | Schub:{state['power']}% (Links/Rechts) | Z:{state['z']:+d} (A/D) | [TAB] {ammo_names[ammo_idx]} "
         stdscr.addstr(h - 2, 2, ctrl[:w-4])
-        stdscr.addstr(h - 1, 2, " [SPACE] Feuern  |  [B] Mauer aufbauen (+1)  |  [Q] Kill-Switch ")
+        stdscr.addstr(h - 1, 2, " [SPACE] Feuern  |  [B] Mauer bauen (+1)  |  [Q] Kill-Switch ")
         stdscr.refresh()
 
         k = stdscr.getch()
         if k in (ord('q'), ord('Q'), 27):
             return
         elif k == curses.KEY_UP:
-            angle = min(82, angle + 3)
+            state["angle"] = min(82, state["angle"] + 3)
             continue
         elif k == curses.KEY_DOWN:
-            angle = max(15, angle - 3)
+            state["angle"] = max(15, state["angle"] - 3)
             continue
         elif k == curses.KEY_RIGHT:
-            power = min(98, power + 3)
+            state["power"] = min(98, state["power"] + 3)
             continue
         elif k == curses.KEY_LEFT:
-            power = max(25, power - 3)
+            state["power"] = max(25, state["power"] - 3)
             continue
         elif k in (ord('a'), ord('A')):
-            z_aim = max(-4, z_aim - 1)
+            state["z"] = max(-4, state["z"] - 1)
             continue
         elif k in (ord('d'), ord('D')):
-            z_aim = min(4, z_aim + 1)
+            state["z"] = min(4, state["z"] + 1)
             continue
         elif k in (9, ord('w'), ord('W')):
             ammo_idx = (ammo_idx + 1) % len(ammo_keys)
@@ -336,55 +245,68 @@ def run_siege_3d(stdscr):
 
         turn_done = False
         if k in (ord('b'), ord('B')):
-            if p_wall < 5:
-                p_wall += 1
+            if state["p_wall"] < 5:
+                state["p_wall"] += 1
                 status_msg = "VERTEIDIGUNG: Schutzbarriere um 1 Schicht erhoeht!"
                 turn_done = True
             else:
-                status_msg = "Deine Barriere hat bereits die maximale Hoehe (5)!"
+                status_msg = "Barriere bereits auf Maximum (5)!"
         elif k == ord(' '):
             sel = ammo_keys[ammo_idx]
-            if sel in ("JUPITER", "SATURN") and planet_charges <= 0:
-                status_msg = f"KEINE PLANETEN-LADUNG! Triff zuerst MIKAs Mauer, um {sel} freizuschalten!"
+            if sel in ("JUPITER", "SATURN") and state["charges"] <= 0:
+                status_msg = "KEINE LADUNG! Triff zuerst MIKAs Mauer oder ein [???]-Relikt!"
                 continue
             if sel in ("JUPITER", "SATURN"):
-                planet_charges -= 1
+                state["charges"] -= 1
 
-            res, hx, hy, fz = simulate_3d_cosmic_shot(stdscr, w, h, 13, h - 5, angle, power, z_aim, sel, p_wall, m_wall, anomalies)
-            if res == "HIT_M_WALL":
+            res, hx, hy, fz = simulate_constellation_shot(
+                stdscr, w, h, 13, h - 5, state["angle"], state["power"], state["z"], sel,
+                state["p_wall"], state["m_wall"], planets, anomalies, tide_noise, brutal_guy, weird_obj
+            )
+            if res == "HIT_BRUTAL_GUY":
+                anomalies.clear()
+                state["m_wall"] = max(0, state["m_wall"] - 2)
+                state["charges"] += 2
+                status_msg = "BRUTAL-TYP: 'Ich bin der Brutaltrupp!' -> Schwarze Loecher zerlegt, MIKA-Mauer -2 & +2 Ladungen!"
+            elif res == "HIT_WEIRD_OBJ":
+                status_msg = apply_weird_object_effect(state)
+            elif res == "HIT_M_WALL":
                 dmg = 4 if sel == "SATURN" else (3 if sel == "JUPITER" else 1)
-                m_wall = max(0, m_wall - dmg)
-                planet_charges += 1  # Belohnung: +1 Schuss fuer Jupiter oder Saturn!
-                extra = " (Saturns 10m-Ring schneidet durch die Barriere!)" if sel == "SATURN" else ""
-                status_msg = f"MAUER-TREFFER (-{dmg})!{extra} -> +1 Planeten-Ladung erhalten!"
+                state["m_wall"] = max(0, state["m_wall"] - dmg)
+                state["charges"] += 1
+                status_msg = f"MAUER-TREFFER (-{dmg})! +1 Planeten-Ladung erhalten!"
             elif res == "HIT_MIKA":
-                m_hp -= 1
+                state["m_hp"] -= 1
                 status_msg = f"3D-DIREKTTREFFER AUF MIKA (Tiefe Z={fz:.1f})! (-1 HP)"
             elif res == "COLLAPSED_BH":
                 status_msg = "SUPERNOVA! Deine Sonne kollabiert zum 3D-Schwarzen Loch!"
             else:
-                status_msg = f"Vorbei in Tiefe Z={fz:.1f} (Tipp: Halte Z nahe 0.0 beim Einschlag!)."
+                status_msg = f"An den Planeten vorbeigeflogen (Tiefe Z={fz:.1f})."
             turn_done = True
 
-        if turn_done and m_hp > 0:
+        if turn_done and state["m_hp"] > 0:
             time.sleep(0.4)
-            if m_wall == 0 and random.random() < 0.60:
-                m_wall += 1
-                status_msg += " | MIKA zieht ihre Barriere wieder hoch!"
+            turn += 1
+            if state["m_wall"] == 0 and random.random() < 0.45:
+                state["m_wall"] += 1
+                status_msg += " | MIKA zieht ihre Barriere hoch!"
             else:
-                m_ang = random.randint(122, 148)
-                m_pow = random.randint(52, 82)
+                m_ang = random.randint(120, 148)
+                m_pow = random.randint(55, 88)
                 m_z = random.choice([-1, 0, 0, 1])
-                res_m, _, _, _ = simulate_3d_cosmic_shot(stdscr, w, h, w - 14, h - 5, m_ang, m_pow, m_z, "METEOR", p_wall, m_wall, anomalies)
+                res_m, _, _, _ = simulate_constellation_shot(
+                    stdscr, w, h, w - 14, h - 5, m_ang, m_pow, m_z, "METEOR",
+                    state["p_wall"], state["m_wall"], planets, anomalies, tide_noise, brutal_guy, weird_obj
+                )
                 if res_m == "HIT_P_WALL":
-                    p_wall = max(0, p_wall - 1)
+                    state["p_wall"] = max(0, state["p_wall"] - 1)
                     status_msg += " | MIKAs Meteor trifft deine Mauer (-1)!"
                 elif res_m == "HIT_PLAYER":
-                    p_hp -= 1
-                    status_msg += " | MIKA trifft deine Stellung (-1 HP)!"
+                    state["p_hp"] -= 1
+                    status_msg += " | MIKA wagt das Risiko & trifft dich (-1 HP)!"
 
     stdscr.erase()
-    end_txt = "SIEG! DU HAST DIE 3D-RAUMZEIT-STELLUNG BEHAUPTET!" if m_hp <= 0 else "MIKA HAT DIE STELLUNG UEBERNOMMEN!"
+    end_txt = "SIEG IN DER KONSTELLATION! DU HAST DIE STELLUNG BEHAUPTET!" if state["m_hp"] <= 0 else "MIKA HAT DAS DUELL GEWONNEN!"
     stdscr.addstr(h // 2, max(2, (w - len(end_txt)) // 2), end_txt, curses.A_BOLD)
     stdscr.addstr(h // 2 + 2, max(2, (w - 30) // 2), "Druecke eine Taste zum Beenden...")
     stdscr.refresh()
