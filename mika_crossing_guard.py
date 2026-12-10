@@ -1,36 +1,50 @@
-import os
 import subprocess
 from mika_core.cell_guard import CellCheckpointGuard
 from mika_core.ursprache import UrspracheMessage
+from mika_core.windkessel_buffer import MikaWindkesselBuffer
 
-def grant_browser_green_wave(browser_name: str = "opera"):
-    dna = CellCheckpointGuard().register_dna("MIKA_CROSSING_GUARD", "GREEN_WAVE_PRIORITY_V1")
+def optimize_browser_logistics(browser_name: str = "opera"):
+    dna = CellCheckpointGuard().register_dna("MIKA_LOGISTICS_HUB", "SMART_LANES_V2")
+    wk = MikaWindkesselBuffer(compliance=0.75, resistance=0.20, target_flow=30.0)
+
     try:
-        pids = subprocess.check_output(["pgrep", "-x", browser_name], text=True).splitlines()
+        out = subprocess.check_output(
+            ["ps", "-C", browser_name, "-o", "pid=,%cpu=,rss="],
+            stderr=subprocess.DEVNULL, text=True
+        ).splitlines()
     except Exception:
-        pids = []
+        out = []
 
-    adjusted = 0
-    for pid in pids:
-        try:
-            # Sanfte Prioritaets-Vorfahrt (-5 im User-Space, falls erlaubt, sonst 0)
-            subprocess.run(["renice", "-n", "-5", "-p", pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.run(["ionice", "-c", "2", "-n", "1", "-p", pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            adjusted += 1
-        except Exception:
-            pass
+    express_pids, idle_pids = [], []
+    total_cpu = 0.0
 
-    sig = UrspracheMessage("CROSSING_GUARD", "GREEN_WAVE", browser_name.upper(), f"PIDS:{len(pids)}", is_delta=True).signature
+    for line in out:
+        parts = line.strip().split()
+        if len(parts) == 3:
+            pid, cpu, rss = parts[0], float(parts[1]), int(parts[2])
+            total_cpu += cpu
+            # Aktive Tabs/Renderer (> 1.5% CPU oder > 250 MB RAM) auf die Express-Spur
+            if cpu > 1.5 or rss > 250000:
+                express_pids.append(pid)
+                subprocess.run(["renice", "-n", "-5", "-p", pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["ionice", "-c", "2", "-n", "0", "-p", pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            else:
+                idle_pids.append(pid)
+                subprocess.run(["renice", "-n", "5", "-p", pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                subprocess.run(["ionice", "-c", "3", "-p", pid], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+
+    flow = wk.process_pulse(total_cpu)
+    sig = UrspracheMessage("LOGISTICS", "TWO_LANE_SPLIT", browser_name.upper(), f"EXP:{len(express_pids)}|IDLE:{len(idle_pids)}", is_delta=True).signature
 
     print("=========================================================================")
-    print(f" MIKA SCHUELERLOTSE – GRUENE WELLE FUER BESONDERE PROZESSE | [{dna[:8]}]")
+    print(f" MIKA LOGISTIK-ZENTRALE – ZWEI-SPUREN-VERTEILUNG | DNA:[{dna[:8]}]")
     print("=========================================================================")
-    print(f"  Begleitetes Kind   : {browser_name.capitalize()} ({len(pids)} aktive Teil-Prozesse erkannt)")
-    print("  Botschaft an Lotsen: 'Bitte freie Bahn geben – dieses Kind braucht")
-    print("                        fluessige Bilder ohne Stop-and-Go-Ruckeln!'")
-    print(f"  Status             : Gruene Welle aktiv ({adjusted} Prozesse auf Tangenten-Spur)")
-    print(f"  Ursprache-Signatur : [{sig}]")
+    print(f"  Gesamt-Flotte      : {len(express_pids) + len(idle_pids)} Prozesse ({browser_name.capitalize()})")
+    print(f"  Express-Spur (Aktiv): {len(express_pids):>2} Prozesse -> Maximale Reaktions-Vorfahrt")
+    print(f"  Park-Spur (Schlaf) : {len(idle_pids):>2} Prozesse -> Energiespar-Puffer (Idle)")
+    print(f"  Windkessel-Flow    : {flow['smoothed_output']} (Rohlast: {round(total_cpu, 1)}% CPU)")
+    print(f"  Ursprache-Audit    : [{sig}]")
     print("=========================================================================")
 
 if __name__ == "__main__":
-    grant_browser_green_wave("opera")
+    optimize_browser_logistics("opera")
