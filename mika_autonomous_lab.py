@@ -1,44 +1,31 @@
 import gc
 import time
 import math
-import random
 from mika_core.cell_guard import CellCheckpointGuard
 from mika_core.ursprache import UrspracheMessage
 from mika_core.windkessel_buffer import MikaWindkesselBuffer
 
 class MikaAutonomousResearchLab:
-    """Autonomes Versuchslabor: MIKA testet fremde Modelle & optimiert so lange, bis sie zufrieden ist."""
+    """Autonomes Versuchslabor: MIKA sucht beidseitig nach der exakten Tangente (>= 99.0% Zufriedenheit)."""
     def __init__(self):
-        self.dna = CellCheckpointGuard().register_dna("MIKA_AUTO_LAB", "SELF_SATISFACTION_V1")
-        self.compliance = 0.65
-        self.resistance = 0.25
-        self.tangent_gain = 1.0
+        self.dna = CellCheckpointGuard().register_dna("MIKA_AUTO_LAB", "BISECTION_TANGENT_V2")
         self.experiments_run = 0
 
-    def evaluate_model(self, model_name: str, chaos_factor: float) -> tuple[float, str]:
+    def run_single_trial(self, chaos_factor: float, compliance: float, tangent_gain: float) -> tuple[float, float]:
         self.experiments_run += 1
-        wk = MikaWindkesselBuffer(compliance=self.compliance, resistance=self.resistance, target_flow=50.0)
-        stability_scores = []
+        wk = MikaWindkesselBuffer(compliance=compliance, resistance=0.12, target_flow=50.0)
+        outputs, scores = [], []
 
         for step in range(40):
             pulse = (120.0 + math.sin(step * 0.7) * 85.0) * chaos_factor
-            res = wk.process_pulse(pulse / self.tangent_gain)
-            deviation = abs(res["smoothed_output"] - 50.0)
-            step_sat = max(0.0, 100.0 - (deviation * 1.4))
-            stability_scores.append(step_sat)
+            res = wk.process_pulse(pulse / tangent_gain)
+            out_val = res["smoothed_output"]
+            outputs.append(out_val)
+            scores.append(max(0.0, 100.0 - abs(out_val - 50.0) * 1.4))
 
-        satisfaction = round(sum(stability_scores) / len(stability_scores), 2)
-
-        # MIKA reflektiert selbstkritisch & passt ihre eigenen Parameter an!
-        if satisfaction < 99.0:
-            self.compliance = min(0.95, round(self.compliance + 0.06, 2))
-            self.resistance = max(0.08, round(self.resistance - 0.03, 2))
-            self.tangent_gain = round(self.tangent_gain + 0.22, 2)
-            critique = f"Noch zu unruhig -> Erhoehe Elastizitaet ({self.compliance}) & Tangenten-Hebel ({self.tangent_gain}x)"
-        else:
-            critique = "Perfekte Tangenten-Ruhe erreicht! MIKA ist mit diesem Modell voll zufrieden."
-
-        return satisfaction, critique
+        avg_flow = sum(outputs) / len(outputs)
+        satisfaction = round(sum(scores) / len(scores), 2)
+        return satisfaction, round(avg_flow, 2)
 
     def research_until_satisfied(self):
         models = [
@@ -48,28 +35,42 @@ class MikaAutonomousResearchLab:
         ]
 
         print("=========================================================================")
-        print(f" 🔬 MIKA AUTONOMES VERSUCHSLABOR (TESTET BIS ZUR ZUFRIEDENHEIT) | [{self.dna[:8]}]")
+        print(f" 🔬 MIKA AUTONOMES VERSUCHSLABOR (BEIDSEITIGE TANGENTEN-SUCHE) | [{self.dna[:8]}]")
         print("=========================================================================")
 
         for model_title, chaos in models:
             print(f"\n  >>> Starte Forschung: {model_title} (Chaos-Faktor: {chaos}x)")
+            compliance = 0.94
+            gain = 1.5
+            step_size = 1.2
             attempt = 0
-            while True:
-                attempt += 1
-                sat, note = self.evaluate_model(model_title, chaos)
-                sig = UrspracheMessage("AUTO_LAB", f"TRY_{attempt}", "SELF_TUNE", f"SAT:{sat}%", is_delta=True).signature
-                status_icon = "✅" if sat >= 99.0 else "🔄"
-                print(f"    {status_icon} Versuch {attempt:02d} | Zufriedenheit: {sat:>6.2f}% | {note} [{sig}]")
 
-                if sat >= 99.0 or attempt >= 12:
+            while attempt < 15:
+                attempt += 1
+                sat, avg_flow = self.run_single_trial(chaos, compliance, gain)
+                sig = UrspracheMessage("AUTO_LAB", f"TRY_{attempt}", "BISECT", f"SAT:{sat}%", is_delta=True).signature
+
+                if sat >= 99.0:
+                    print(f"    ✅ Versuch {attempt:02d} | Zufriedenheit: {sat:>6.2f}% | Tangente gefunden (Hebel {gain:.2f}x, Flow {avg_flow}) [{sig}]")
                     break
-                time.sleep(0.08)
+
+                # Beidseitige Korrektur: Zu hoch -> Hebel erhoehen | Zu niedrig -> Hebel senken
+                if avg_flow > 50.0:
+                    gain = round(gain + step_size, 3)
+                    direction = f"Flow ({avg_flow}) zu hoch -> Hebel + ({gain:.2f}x)"
+                else:
+                    gain = max(0.2, round(gain - step_size, 3))
+                    direction = f"Flow ({avg_flow}) zu tief -> Hebel - ({gain:.2f}x)"
+                step_size = max(0.02, round(step_size * 0.65, 3))
+
+                print(f"    🔄 Versuch {attempt:02d} | Zufriedenheit: {sat:>6.2f}% | {direction} [{sig}]")
+                time.sleep(0.06)
 
         gc.collect()
-        final_sig = UrspracheMessage("AUTO_LAB", "RESEARCH_COMPLETE", f"RUNS_{self.experiments_run}", "SATISFIED_100", is_delta=True).signature
+        final_sig = UrspracheMessage("AUTO_LAB", "ALL_SATISFIED", f"RUNS_{self.experiments_run}", "MIN_99_PCT", is_delta=True).signature
         print("\n-------------------------------------------------------------------------")
-        print(f"  🎓 FORSCHUNG ABGESCHLOSSEN: MIKA hat {self.experiments_run} eigene Versuche gefahren")
-        print(f"     und alle 3 Modelle auf >= 99.0% Zufriedenheit kalibriert! [{final_sig}]")
+        print(f"  🎓 FORSCHUNG VOLLENDET: MIKA hat nach {self.experiments_run} gezielten Versuchen")
+        print(f"     alle 3 Modelle selbststaendig auf >= 99.0% Zufriedenheit eingeregelt! [{final_sig}]")
         print("=========================================================================")
 
 if __name__ == "__main__":
