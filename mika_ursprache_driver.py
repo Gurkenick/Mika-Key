@@ -9,14 +9,14 @@ class UrspracheDriverBridge:
     def __init__(self):
         self.dna = CellCheckpointGuard().register_dna("URSPRACHE_DRIVER", "NVIDIA_SHIM_V1")
         self.wk = MikaWindkesselBuffer(compliance=0.75, resistance=0.20, target_flow=30.0)
-        self.last_state_hash = ""
+        self.echo_ring_buffer = []
         self.suppressed_calls = 0
         self.forwarded_calls = 0
 
     def dispatch_driver_command(self, app_name: str, command_type: str, payload: str) -> dict:
         # 1-Bit-Delta-Pruefung: Identische Treiber-Aufrufe sofort aus dem Echo bedienen
         current_fingerprint = f"{command_type}:{payload}"
-        if current_fingerprint == self.last_state_hash:
+        if current_fingerprint in self.echo_ring_buffer:
             self.suppressed_calls += 1
             return {
                 "action": "1BIT_DELTA_ECHO (Treiber geschont)",
@@ -24,8 +24,9 @@ class UrspracheDriverBridge:
                 "forwarded": False
             }
 
-        # Nur bei echter Aenderung eine signierte Ursprache-Nachricht an den Treiber senden
-        self.last_state_hash = current_fingerprint
+        self.echo_ring_buffer.append(current_fingerprint)
+        if len(self.echo_ring_buffer) > 32:
+            self.echo_ring_buffer.pop(0)
         self.forwarded_calls += 1
         msg = UrspracheMessage("DRV_BRIDGE", command_type, app_name.upper(), payload, is_delta=True)
         flow = self.wk.process_pulse(65.0)
