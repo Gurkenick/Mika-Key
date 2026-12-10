@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>MIKA Core &amp; Mika-Key – Architektur &amp; Vault</title>
+  <style>
+    :root { --bg: #070b14; --card: #0f172a; --cyan: #38bdf8; --gold: #facc15; --text: #e2e8f0; --muted: #94a3b8; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', system-ui, sans-serif; }
+    body { margin: 0; background: radial-gradient(circle at top, #131f3a 0%, var(--bg) 70%); color: var(--text); line-height: 1.6; }
+    header { text-align: center; padding: 4rem 1.5rem 2.5rem; border-bottom: 1px solid #1e293b; }
+    h1 { font-size: 2.6rem; margin: 0 0 0.5rem; color: var(--cyan); letter-spacing: 1px; }
+    .sub { color: var(--muted); max-width: 680px; margin: 0 auto 1.8rem; font-size: 1.1rem; }
+    .btn { display: inline-block; padding: 0.8rem 1.5rem; margin: 0.3rem; border-radius: 8px; text-decoration: none; font-weight: 600; transition: 0.2s; }
+    .btn-primary { background: var(--cyan); color: #04101f; }
+    .btn-primary:hover { background: #7dd3fc; }
+    .btn-outline { border: 1px solid var(--cyan); color: var(--cyan); }
+    .container { max-width: 1020px; margin: 0 auto; padding: 2.5rem 1.5rem; }
+    .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 1.4rem; }
+    .card { background: var(--card); border: 1px solid #1e293b; border-radius: 12px; padding: 1.5rem; }
+    .card h3 { margin-top: 0; color: var(--gold); }
+    .demo-box { background: #090f1d; border: 1px solid #334155; border-radius: 12px; padding: 1.5rem; margin-top: 2rem; }
+    input { width: 100%; padding: 0.7rem; margin: 0.5rem 0 1rem; border-radius: 6px; border: 1px solid #334155; background: #0f172a; color: #fff; font-family: monospace; }
+    .out { background: #020617; padding: 0.9rem; border-radius: 6px; font-family: monospace; color: #4ade80; word-break: break-all; }
+    footer { text-align: center; padding: 2rem; color: var(--muted); font-size: 0.9rem; border-top: 1px solid #1e293b; margin-top: 3rem; }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MIKA CORE &amp; VAULT</h1>
+    <p class="sub">Deterministische Ursprache, Schwarm-Immunsystem, 3D-Kepler-Orbitalphysik &amp; AES-256-GCM Split-Key-Verschl&uuml;sselung.</p>
+    <a class="btn btn-primary" href="https://githubusercontent.com" download>⬇ mika_vault_crypto.py herunterladen</a>
+    <a class="btn btn-outline" href="https://github.com" target="_blank">GitHub Repository &ouml;ffnen</a>
+  </header>
+
+  <main class="container">
+    <div class="grid">
+      <div class="card">
+        <h3>1. Split-Key Verschl&uuml;sselung</h3>
+        <p>Sch&uuml;tzt Dateien mit PBKDF2-SHA256 &amp; AES-256-GCM und teilt den Schl&uuml;ssel auf zwei getrennte Knoten auf – kein einzelner Knoten kann allein entschl&uuml;sseln.</p>
+      </div>
+      <div class="card">
+        <h3>2. Wirbel-Membran &amp; Tangente</h3>
+        <p>Berechnet den exakten Ber&uuml;hrungspunkt zwischen Spar-These (Raum Alpha) und Last-Antithese (Raum Omega) rund um die kritische Schwelle <strong>p</strong>.</p>
+      </div>
+      <div class="card">
+        <h3>3. 3D-Kepler O(1)-Orbit</h3>
+        <p>Analytische Bahnbestimmung und Positionssch&auml;tzung f&uuml;r Satelliten-Tr&uuml;mmer mit über 99&nbsp;% Rechenersparnis auf Basis echter CelesTrak-Daten.</p>
+      </div>
+    </div>
+
+    <section class="demo-box">
+      <h3 style="margin-top:0; color:var(--cyan);">Live-Vorschau: Split-Key &amp; Ursprache-Signatur testen</h3>
+      <label for="pwInput">Test-Passwort eingeben:</label>
+      <input id="pwInput" type="text" value="MIKA-Quantensicher-2026" oninput="updateSplitDemo()" />
+      <div class="out" id="demoOut"></div>
+    </section>
+  </main>
+
+  <footer>
+    MIKA Core Architecture &bull; Open Source auf GitHub (Gurkenick/Mika-Key)
+  </footer>
+
+  <script>
+    async function updateSplitDemo() {
+      const pw = document.getElementById("pwInput").value || "";
+      const half = Math.floor(pw.length / 2);
+      const partA = pw.slice(0, half);
+      const partB = pw.slice(half);
+      const buf = await crypto.subtle.digest("SHA-256", new TextEncoder().encode(pw));
+      const sig = Array.from(new Uint8Array(buf)).slice(0, 5).map(b => b.toString(16).padStart(2, "0")).join("");
+      document.getElementById("demoOut").innerHTML =
+        `Knoten A (Teil 1): "${partA}"<br>Knoten B (Teil 2): "${partB}"<br>Ursprache-Signatur: [${sig}]`;
+    }
+    updateSplitDemo();
+  </script>
+</body>
+</html>
