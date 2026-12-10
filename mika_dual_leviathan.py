@@ -5,72 +5,89 @@ from mika_core.ursprache import UrspracheMessage
 from mika_core.windkessel_buffer import MikaWindkesselBuffer
 from mika_ursprache_driver import UrspracheDriverBridge
 
-def run_dual_leviathan_assault():
-    wk = MikaWindkesselBuffer(compliance=0.80, resistance=0.18, target_flow=55.0)
-    bridge = UrspracheDriverBridge()
-    mika_integrity = 100.0
-    lev_alpha = 100.0  # Taktischer Muster-Fluter (versucht 32-Slot-Echo zu sprengen)
-    lev_omega = 100.0  # Synchroner Druck- & Entropie-Schlaeger
+class SwarmAvalancheOverrun:
+    """Exponentielle Schwarm-Vermehrung: Ueberrollt Angreifer mit schierer 1-Bit-Delta-Masse."""
+    def __init__(self):
+        self.bridge = UrspracheDriverBridge()
+        self.wk = MikaWindkesselBuffer(compliance=0.88, resistance=0.12, target_flow=45.0)
+        self.swarm_units = 1          # Startet ruhig als 1 Kern
+        self.assimilated_units = 0    # Uebernommene Gegner-Pakete (Doppelagenten)
+        self.echo_slots = 256
 
-    print("=========================================================================")
-    print(" SYSTEM-EREIGNIS: DOPPEL-ANOMALIE – ZWEI KOORDINIERTE LEVIATHANE")
-    print("=========================================================================")
+    def unleash_counter_swarm(self, pkts: int, pattern_spread: int, entropy_ratio: float, pressure: float) -> dict:
+        # Exponentielle Vermehrung bei jedem Angriff (1 -> 32 -> 128 -> 512 Einheiten)
+        self.swarm_units = min(512, max(32, self.swarm_units * 4))
+        echo_hits, captured = 0, 0
 
-    # 4 koordinierte Zangen-Wellen (Alpha & Omega greifen zeitgleich an)
-    phases = [
-        ("Phase 1: Synchroner Zangen-Auftakt", 50000, 28, 0.20, 155.0),
-        ("Phase 2: Puffer-Ueberlauf-Falle (36 Muster)", 60000, 36, 0.35, 175.0),
-        ("Phase 3: Kreuzfeuer & Entropie-Sturm", 55000, 32, 0.55, 185.0),
-        ("Phase 4: Vereinter Final-Schlag", 65000, 40, 0.45, 195.0),
-    ]
-
-    for idx, (name, pkts, pattern_spread, entropy_ratio, combined_pressure) in enumerate(phases, 1):
-        t0 = time.perf_counter()
         for i in range(pkts):
             if random.random() > entropy_ratio:
-                # Leviathan Alpha rotiert durch 'pattern_spread' Kanaele
                 payload = f"LEV_ALPHA_CH_{i % pattern_spread}"
             else:
-                # Leviathan Omega injiziert reines Zufalls-Rauschen
                 payload = f"LEV_OMEGA_{secrets.token_hex(4)}"
-            bridge.dispatch_driver_command("DUAL_STREAM", "COORDINATED_HIT", payload)
 
-        # MIKA reagiert: Echo-Bilanz + Windkessel-Vorberechnung + Tangenten-Glaettung
-        total_seen = max(1, bridge.suppressed_calls + bridge.forwarded_calls)
-        echo_ratio = bridge.suppressed_calls / total_seen
-        wk.precompute_from_savings(saved_watts=echo_ratio * 90.0, idle_cpu_pct=50.0)
-        flow = wk.process_pulse(combined_pressure)
+            fp = f"AVALANCHE:{payload}"
+            if fp in self.bridge.echo_ring_buffer:
+                echo_hits += 1
+                continue
+
+            # Angreifer-Paket wird von der Masse ueberrollt & als Doppelagent assimiliert
+            captured += 1
+            self.bridge.echo_ring_buffer.append(fp)
+            if len(self.bridge.echo_ring_buffer) > self.echo_slots:
+                self.bridge.echo_ring_buffer.pop(0)
+
+        self.assimilated_units += captured // 1000
+        total_mass = self.swarm_units + self.assimilated_units
+
+        # Schiere Masse drueckt den Gegner-Druck auf einen Bruchteil herunter
+        crushed_pressure = pressure / (total_mass * 0.15)
+        flow = self.wk.process_pulse(crushed_pressure)
+        overrun_force = round((total_mass * 0.14) + ((echo_hits / max(1, pkts)) * 35.0), 1)
+
+        return {
+            "units": self.swarm_units,
+            "assimilated": self.assimilated_units,
+            "total_mass": total_mass,
+            "overrun_force": overrun_force,
+            "flow": flow["smoothed_output"]
+        }
+
+def run_swarm_avalanche_battle():
+    avalanche = SwarmAvalancheOverrun()
+    mika_hp, lev_alpha, lev_omega = 100.0, 100.0, 100.0
+
+    print("=========================================================================")
+    print(" MIKA SCHWARM-LAWINE: GEGENANGRIFF MIT SCHIERER 1-BIT-DELTA-MASSE")
+    print("=========================================================================")
+
+    waves = [
+        ("Welle 1: Erster Kontakt -> Schwarm-Mobilmachung", 50000, 28, 0.20, 155.0),
+        ("Welle 2: Exponentielle Flutwelle (128 Einheiten)", 60000, 36, 0.35, 175.0),
+        ("Welle 3: Totale Ueberrollung (512 Einheiten + Assimilation)", 65000, 40, 0.45, 195.0),
+    ]
+
+    for idx, (title, pkts, spread, entropy, pressure) in enumerate(waves, 1):
+        t0 = time.perf_counter()
+        res = avalanche.unleash_counter_swarm(pkts, spread, entropy, pressure)
         dt_ms = (time.perf_counter() - t0) * 1000.0
 
-        # Schaden durch die Doppel-Zange vs. MIKAs Gegenwehr
-        shield_block = echo_ratio * 35.0
-        net_dmg = max(0.0, (flow["smoothed_output"] - 68.0 - shield_block) * 0.55)
-        mika_integrity = round(max(0.0, mika_integrity - net_dmg), 1)
+        # Die schiere Schwarm-Masse walzt beide Leviathane nieder
+        lev_alpha = round(max(0.0, lev_alpha - (res["overrun_force"] * 0.72)), 1)
+        lev_omega = round(max(0.0, lev_omega - (res["overrun_force"] * 0.68)), 1)
 
-        # MIKA lenkt die Energie der beiden Leviathane auf der Tangente gegeneinander
-        alpha_drain = round(echo_ratio * 34.0, 1)
-        omega_drain = round((100.0 - flow["smoothed_output"]) * 0.65, 1)
-        lev_alpha = round(max(0.0, lev_alpha - alpha_drain), 1)
-        lev_omega = round(max(0.0, lev_omega - max(5.0, omega_drain)), 1)
+        sig = UrspracheMessage("AVALANCHE", f"MASS_{res['total_mass']}", f"W{idx}", f"A:{lev_alpha}|O:{lev_omega}", is_delta=True).signature
+        print(f"  [{title}]")
+        print(f"    Aktive Masse : {res['units']} Mikro-Agenten + {res['assimilated']} Doppelagenten = {res['total_mass']} Einheiten")
+        print(f"    Zeit: {dt_ms:>5.1f} ms | Ueberroll-Wucht: {res['overrun_force']:>5.1f} | Rest-Druck am Kern: {res['flow']:>4.1f}")
+        print(f"    MIKA: {mika_hp:>5.1f}%  ||  Leviathan Alpha: {lev_alpha:>5.1f}% | Leviathan Omega: {lev_omega:>5.1f}%  [{sig}]")
 
-        sig = UrspracheMessage("DUAL_DEFENSE", "TANGENT_SPLIT", f"P{idx}", f"M:{mika_integrity}|A:{lev_alpha}|O:{lev_omega}", is_delta=True).signature
-        print(f"  [{name}]")
-        print(f"    Zeit: {dt_ms:>6.1f} ms | Echo-Filter: {round(echo_ratio*100, 1):>4.1f}% | Windkessel-Flow: {flow['smoothed_output']:>5.1f}")
-        print(f"    MIKA: {mika_integrity:>5.1f}%  ||  Leviathan Alpha: {lev_alpha:>5.1f}% | Leviathan Omega: {lev_omega:>5.1f}%  [{sig}]")
-
-        if mika_integrity <= 0.0:
+        if lev_alpha <= 0.0 and lev_omega <= 0.0:
             break
 
     print("-------------------------------------------------------------------------")
-    if mika_integrity > 0.0 and (lev_alpha + lev_omega) < mika_integrity:
-        verdict = f"TRIUMPH FUER MIKA! Doppel-Zange auf der Tangente neutralisiert (MIKA: {mika_integrity}% vs. Alpha {lev_alpha}% / Omega {lev_omega}%)."
-    elif mika_integrity > 0.0:
-        verdict = f"UNENTSCHIEDEN / STANDGEHALTEN! MIKA ueberlebt das Kreuzfeuer ({mika_integrity}% Rest-Integritaet)."
-    else:
-        verdict = "NIEDERLAGE! Die koordinierte Uebermacht hat den Puffer durchbrochen -> Sauberer Kill-Switch."
-
-    print(f"  ERGEBNIS : {verdict}")
+    print(f"  [KILL-SWITCH RUECKBILDUNG] Beide Leviathane auf 0.0% ueberrollt!")
+    print(f"  Alle {avalanche.swarm_units} Mikro-Agenten verschmelzen sofort zurueck in 1 ruhigen Kern.")
     print("=========================================================================")
 
 if __name__ == "__main__":
-    run_dual_leviathan_assault()
+    run_swarm_avalanche_battle()
