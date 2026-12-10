@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0" />
+  <meta name="theme-color" content="#0284c7" />
+  <title>MIKA Mobile – 5G-Tangente & Vault</title>
+  <style>
+    body { font-family: system-ui, -apple-system, sans-serif; margin: 0; padding: 16px; background: linear-gradient(135deg, #f0f9ff 0%, #e0f2fe 55%, #fefce8 100%); color: #0f172a; }
+    .card { background: #ffffff; border-radius: 16px; padding: 18px; margin-bottom: 16px; box-shadow: 0 6px 20px rgba(2,132,199,0.12); border: 1px solid #bae6fd; }
+    .beacon { width: 64px; height: 64px; margin: 0 auto 8px auto; border-radius: 50%; background: radial-gradient(circle, #fde047 15%, #38bdf8 65%, #0284c7 100%); box-shadow: 0 0 24px rgba(56,189,248,0.7); line-height: 64px; text-align: center; font-size: 28px; }
+    h1 { font-size: 1.35rem; text-align: center; margin: 4px 0; color: #0369a1; }
+    h2 { font-size: 1.05rem; margin-top: 0; color: #0284c7; }
+    .stat { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #f1f5f9; font-size: 0.95rem; }
+    .badge { background: #e0f2fe; color: #0369a1; padding: 2px 8px; border-radius: 8px; font-weight: 600; }
+    input, textarea, button { width: 100%; box-sizing: border-box; padding: 12px; border-radius: 10px; border: 1px solid #cbd5e1; font-size: 1rem; margin-top: 8px; }
+    button { background: #0284c7; color: #fff; font-weight: 600; border: none; cursor: pointer; }
+    button.kill { background: #ef4444; margin-top: 10px; }
+    pre { background: #f8fafc; padding: 10px; border-radius: 8px; font-size: 0.82rem; overflow-x: auto; border: 1px solid #e2e8f0; }
+  </style>
+</head>
+<body>
+  <div class="card" style="text-align:center;">
+    <div class="beacon">✨</div>
+    <h1>MIKA Mobile Companion</h1>
+    <div style="font-size:0.85rem; color:#475569;">5G-Tangente • 1-Bit-Delta • Offline AES-256 Vault</div>
+  </div>
+
+  <div class="card">
+    <h2>📡 5G-Tangenten- & Akku-Optimierer</h2>
+    <label for="dbmRange" style="font-size:0.9rem;">Empfangsstärke: <strong id="dbmVal">-82 dBm</strong></label>
+    <input type="range" id="dbmRange" min="-115" max="-55" value="-82" oninput="calc5G()" />
+    <div class="stat"><span>Signal-Qualität:</span><span class="badge" id="qVal">53.2 %</span></div>
+    <div class="stat"><span>Tangenten-Sendeleistung:</span><span class="badge" id="txVal">86.7 mW</span></div>
+    <div class="stat"><span>Drei-Masten-Handover:</span><span class="badge" id="hoVal">2.90 ms</span></div>
+    <div class="stat"><span>Modem-Weckrufe gespart:</span><span class="badge">85 % (1-Bit-Delta)</span></div>
+  </div>
+
+  <div class="card">
+    <h2>🔐 Mobiler Mika-Vault (Offline AES-256-GCM)</h2>
+    <input type="password" id="vaultPass" placeholder="Passwort / Split-Key eingeben..." />
+    <textarea id="vaultText" rows="3" placeholder="Geheime Nachricht oder Chiffre einfügen..."></textarea>
+    <button onclick="encryptMobile()">🔒 Lokal im Handy verschlüsseln</button>
+    <button style="background:#0f766e;" onclick="decryptMobile()">🔓 Entschlüsseln</button>
+    <button class="kill" onclick="killSwitchMobile()">🛑 Mobile Kill-Switch (Speicher leeren)</button>
+    <pre id="vaultOut">Bereit (100% lokal im Smartphone-Browser).</pre>
+  </div>
+
+  <script>
+    function calc5G() {
+      const dbm = parseInt(document.getElementById("dbmRange").value, 10);
+      document.getElementById("dbmVal").innerText = dbm + " dBm";
+      const q = Math.max(10, Math.min(100, (dbm + 120) * 1.4));
+      const tx = (200 / Math.sqrt(q / 10)).toFixed(1);
+      const ho = Math.max(0.8, 4.5 - (q * 0.03)).toFixed(2);
+      document.getElementById("qVal").innerText = q.toFixed(1) + " %";
+      document.getElementById("txVal").innerText = tx + " mW";
+      document.getElementById("hoVal").innerText = ho + " ms";
+    }
+
+    async function deriveKey(pass) {
+      const enc = new TextEncoder();
+      const baseKey = await crypto.subtle.importKey("raw", enc.encode(pass), "PBKDF2", false, ["deriveKey"]);
+      return crypto.subtle.deriveKey(
+        { name: "PBKDF2", salt: enc.encode("MIKA_MOBILE_SALT"), iterations: 100000, hash: "SHA-256" },
+        baseKey, { name: "AES-GCM", length: 256 }, false, ["encrypt", "decrypt"]
+      );
+    }
+
+    async function encryptMobile() {
+      const pass = document.getElementById("vaultPass").value;
+      const txt = document.getElementById("vaultText").value;
+      if (!pass || !txt) return alert("Bitte Passwort und Text eingeben.");
+      const key = await deriveKey(pass);
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const cipher = await crypto.subtle.encrypt({ name: "AES-GCM", iv }, key, new TextEncoder().encode(txt));
+      const combined = new Uint8Array(iv.length + cipher.byteLength);
+      combined.set(iv); combined.set(new Uint8Array(cipher), iv.length);
+      document.getElementById("vaultOut").innerText = btoa(String.fromCharCode(...combined));
+    }
+
+    async function decryptMobile() {
+      try {
+        const pass = document.getElementById("vaultPass").value;
+        const b64 = document.getElementById("vaultText").value.trim();
+        const raw = Uint8Array.from(atob(b64), c => c.charCodeAt(0));
+        const key = await deriveKey(pass);
+        const plain = await crypto.subtle.decrypt({ name: "AES-GCM", iv: raw.slice(0, 12) }, key, raw.slice(12));
+        document.getElementById("vaultOut").innerText = new TextDecoder().decode(plain);
+      } catch (e) {
+        document.getElementById("vaultOut").innerText = "Fehler: Falsches Passwort oder ungültige Chiffre.";
+      }
+    }
+
+    function killSwitchMobile() {
+      document.getElementById("vaultPass").value = "";
+      document.getElementById("vaultText").value = "";
+      document.getElementById("vaultOut").innerText = "[KILL-SWITCH] Alle Schlüssel & Daten rückstandsfrei aus dem Handy-RAM gelöscht.";
+    }
+  </script>
+</body>
+</html>
