@@ -1,5 +1,6 @@
 import math
 from mika_core.ursprache import UrspracheMessage
+from mika_core.windkessel_buffer import MikaWindkesselBuffer
 
 class CosmicSpacetimeEngine:
     def __init__(self, mass_center_x: float, mass_center_y: float, gravity_constant: float = 1.8, sound_barrier_p: float = 5.5):
@@ -8,6 +9,7 @@ class CosmicSpacetimeEngine:
         self.g = gravity_constant
         self.p_barrier = sound_barrier_p
         self.dimension = 1
+        self.windkessel = MikaWindkesselBuffer()
 
     def toggle_dimension(self) -> int:
         self.dimension = 2 if self.dimension == 1 else 1
