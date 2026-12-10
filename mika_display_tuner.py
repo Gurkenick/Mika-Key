@@ -57,3 +57,21 @@ def tune_display_tangent():
 
 if __name__ == "__main__":
     tune_display_tangent()
+
+def render_three_suns_display(hz: float = 164.83):
+    ft = round(1000.0 / hz, 2)
+    sig = UrspracheMessage("THREE_SUNS", "TRIPLE_BUFFER_SYNC", "165HZ_HORIZON", f"CYCLE:{round(ft*3, 2)}ms", is_delta=True).signature
+
+    print("\n=========================================================================")
+    print(" MIKA DREI-SONNEN-TAKTUNG – VISUELLES 165-HZ-GLEICHGEWICHT")
+    print("=========================================================================")
+    print("      [ 🌅 SONNENAUFGANG ]  --->  [ ☀️ MITTAGS-ZENIT ]  --->  [ 🌇 ECHO-UNTERGANG ]")
+    print(f"      (Raum Alpha: {ft} ms)        (Tangente p: {ft} ms)       (Windkessel: {ft} ms)")
+    print("-------------------------------------------------------------------------")
+    print(f"  Gesamt-Horizont (3-Frame-Zyklus) : {round(ft * 3, 2)} ms nahtloser Bildfluss")
+    print("  Zustand                          : Kein schwarzes Loch zwischen den Bildern")
+    print(f"  Ursprache-Signatur               : [{sig}]")
+    print("=========================================================================")
+
+if __name__ == "__main__":
+    render_three_suns_display(164.83)
