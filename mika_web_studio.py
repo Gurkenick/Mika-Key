@@ -11,6 +11,7 @@ MODULES = {
     "doctor": ("MIKA System-Doktor", "mika_sys_doctor.py"),
     "radar":  ("MIKA Net-Radar", "mika_net_radar.py"),
     "bench":  ("MIKA Benchmark", "mika_benchmark.py"),
+    "benchplus": ("MIKA Benchmark+", "mika_benchmark_plus.py"),
     "orbit":  ("3D-Kepler-Schaetzung", "mika_3d_orbital_physics.py")
 }
 
@@ -41,6 +42,7 @@ class MikaStudioHandler(http.server.BaseHTTPRequestHandler):
     <a class="btn" href="/?run=doctor">🩺 System-Doktor</a>
     <a class="btn" href="/?run=radar">📡 Net-Radar</a>
     <a class="btn" href="/?run=bench">⚡ Benchmark</a>
+    <a class="btn" href="/?run=benchplus">🚀 Benchmark+</a>
     <a class="btn" href="/?run=orbit">🛰️ 3D-Kepler-Orbit</a>
   </div>
   <h3>Live-Ausgabe:</h3>
