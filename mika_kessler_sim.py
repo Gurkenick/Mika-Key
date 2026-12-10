@@ -104,7 +104,9 @@ def run_kessler_sim(scr):
         burned = sum(1 for f in debris if f["status"] == "BURNED")
         escaped = sum(1 for f in debris if f["status"] == "ESCAPED")
 
-        hdr = f" MIKA KESSLER-SIMULATION | T+{tick:04d}s | ORBIT-SCHROTT: {in_orb:02d} | VERGLUEHT (p): {burned:02d} | ENTKOMMEN: {escaped:02d} "
+        sim_min = tick * 2
+        orbit_num = 1 + (sim_min // 92)
+        hdr = f" KRITISCHES FENSTER: T+{sim_min:03d}/270 Min (Orbit {orbit_num}/3) | AKTIVER SCHROTT: {in_orb:02d} | VERGLUEHT (p): {burned:02d} "
         scr.addstr(0, 1, hdr[:w-2], curses.color_pair(4) | curses.A_BOLD)
         scr.addstr(1, 2, f"Feed: {live_feed['source']} ({live_feed['count']} Obj | Real-Debris: {real_debris_alt}km) | Sig:[{sig}] | [R] Neustart")
 
@@ -133,8 +135,18 @@ def run_kessler_sim(scr):
                         scr.addstr(fy, fx, "✦", curses.color_pair(3) | curses.A_BOLD)
             scr.addstr(h - 2, 2, f"KOLLISION IN {impact_alt_km} KM HOEHE! MIKA trackt {in_orb} Orbit-Truemmer & {burned} vergluehte Teile.", curses.color_pair(3) | curses.A_BOLD)
 
+        if collided and sim_min >= 270:
+            scr.addstr(h - 2, 2, f"FENSTER ABGESCHLOSSEN (3 Orbits / 270 Min): {in_orb} Teile im kritischen Korridor, {burned} verglueht. [R] Neu | [Q] Ende", curses.color_pair(4) | curses.A_BOLD)
+            scr.refresh()
+            scr.nodelay(False)
+            ans = scr.getch()
+            if ans in (ord('q'), ord('Q'), 27): return
+            sat1 = {"x": float(ex - 11), "y": float(ey - 2), "vx": 0.38, "vy": -0.44, "status": "ORBIT"}
+            sat2 = {"x": float(ex + 11), "y": float(ey - 2), "vx": -0.22, "vy": -0.44, "status": "ORBIT"}
+            collided, debris, tick = False, [], 0
+            continue
         scr.refresh()
-        time.sleep(0.05)
+        time.sleep(0.06)
 
 if __name__ == "__main__":
     curses.wrapper(run_kessler_sim)
