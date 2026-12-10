@@ -38,6 +38,10 @@ def step_orbital_body(body, earth_x, earth_y, gm=14.0, atm_barrier_p=5.2):
     accel = gm / (dist * dist)
     body["vx"] += accel * (rx / dist)
     body["vy"] += accel * (ry / dist) * 0.5
+    # Leichte Atmosphaeren-Reibung in 400 km Hoehe nahe Membran p
+    if dist < 11.0:
+        body["vx"] *= 0.996
+        body["vy"] *= 0.996
     body["x"] += body["vx"]
     body["y"] += body["vy"]
 
@@ -54,8 +58,8 @@ def run_kessler_sim(scr):
     ex, ey = w // 2, h // 2
 
     # Zwei Satelliten auf gegenlaeufigem Kollisionskurs
-    sat1 = {"x": float(ex - 18), "y": float(ey - 3), "vx": 0.34, "vy": -0.32, "status": "ORBIT"}
-    sat2 = {"x": float(ex + 18), "y": float(ey - 3), "vx": -0.16, "vy": -0.32, "status": "ORBIT"}
+    sat1 = {"x": float(ex - 11), "y": float(ey - 2), "vx": 0.38, "vy": -0.44, "status": "ORBIT"}
+    sat2 = {"x": float(ex + 11), "y": float(ey - 2), "vx": -0.22, "vy": -0.44, "status": "ORBIT"}
     collided = False
     debris = []
     impact_alt_km = 0
@@ -84,7 +88,7 @@ def run_kessler_sim(scr):
                 collided = True
                 cx, cy = (sat1["x"] + sat2["x"]) / 2.0, (sat1["y"] + sat2["y"]) / 2.0
                 impact_dist = math.hypot(cx - ex, (cy - ey) * 2.0)
-                impact_alt_km = int(max(120, (impact_dist - 5.2) * 105))
+                impact_alt_km = int(max(380, min(420, 400 + (impact_dist - 9.0) * 15)))
                 debris = create_debris(cx, cy, sat1["vx"], sat1["vy"], sat2["vx"], sat2["vy"], count=22)
                 sig = UrspracheMessage("KESSLER", "IMPACT_DETECTED", "ORBIT_LEO", f"FRAGMENTS:{len(debris)}", is_delta=True).signature
                 curses.flash(); curses.beep()
