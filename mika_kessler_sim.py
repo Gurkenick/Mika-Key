@@ -1,6 +1,7 @@
 import curses, time, math, random
 from mika_core.cell_guard import CellCheckpointGuard
 from mika_core.ursprache import UrspracheMessage
+from mika_core.celestrak_feed import fetch_live_space_debris
 
 def create_debris(cx, cy, vx1, vy1, vx2, vy2, count=18):
     # Impulserhaltung & Streuung der Bruchstücke nach dem Zusammenprall
@@ -46,6 +47,8 @@ def run_kessler_sim(scr):
         curses.init_pair(i, c, -1)
 
     dna = CellCheckpointGuard().register_dna("KESSLER_CASCADE", "ORBITAL_DEBRIS_V1")
+    live_feed = fetch_live_space_debris(limit=12)
+    real_debris_alt = live_feed["objects"][-1]["altitude_km"] if live_feed["objects"] else 789.0
     my, mx = scr.getmaxyx()
     w, h = max(76, mx - 2), max(22, my - 2)
     ex, ey = w // 2, h // 2
@@ -99,7 +102,7 @@ def run_kessler_sim(scr):
 
         hdr = f" MIKA KESSLER-SIMULATION | T+{tick:04d}s | ORBIT-SCHROTT: {in_orb:02d} | VERGLUEHT (p): {burned:02d} | ENTKOMMEN: {escaped:02d} "
         scr.addstr(0, 1, hdr[:w-2], curses.color_pair(4) | curses.A_BOLD)
-        scr.addstr(1, 2, f"Ursprache-Telemetrie: [{sig}] | DNA:[{dna[:8]}] | [R] Neustart | [Q] Kill-Switch")
+        scr.addstr(1, 2, f"Feed: {live_feed['source']} ({live_feed['count']} Obj | Real-Debris: {real_debris_alt}km) | Sig:[{sig}] | [R] Neustart")
 
         # Erde & Atmosphaeren-Membran p zeichnen
         scr.addstr(ey, ex - 2, "( ♁ )", curses.color_pair(1) | curses.A_BOLD)
