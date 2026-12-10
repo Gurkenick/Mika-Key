@@ -51,8 +51,8 @@ def run_kessler_sim(scr):
     ex, ey = w // 2, h // 2
 
     # Zwei Satelliten auf gegenlaeufigem Kollisionskurs
-    sat1 = {"x": float(ex - 20), "y": float(ey - 6), "vx": 0.24, "vy": -0.30, "status": "ORBIT"}
-    sat2 = {"x": float(ex + 20), "y": float(ey - 5), "vx": -0.14, "vy": -0.36, "status": "ORBIT"}
+    sat1 = {"x": float(ex - 18), "y": float(ey - 3), "vx": 0.34, "vy": -0.32, "status": "ORBIT"}
+    sat2 = {"x": float(ex + 18), "y": float(ey - 3), "vx": -0.16, "vy": -0.32, "status": "ORBIT"}
     collided = False
     debris = []
     impact_alt_km = 0
@@ -77,7 +77,7 @@ def run_kessler_sim(scr):
             step_orbital_body(sat1, ex, ey)
             step_orbital_body(sat2, ex, ey)
             # Pruefung auf Zusammenprall!
-            if math.hypot(sat1["x"] - sat2["x"], (sat1["y"] - sat2["y"]) * 2.0) < 2.2:
+            if math.hypot(sat1["x"] - sat2["x"], (sat1["y"] - sat2["y"]) * 2.0) < 3.0:
                 collided = True
                 cx, cy = (sat1["x"] + sat2["x"]) / 2.0, (sat1["y"] + sat2["y"]) / 2.0
                 impact_dist = math.hypot(cx - ex, (cy - ey) * 2.0)
