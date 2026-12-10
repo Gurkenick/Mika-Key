@@ -46,9 +46,12 @@ def run_continuous_daemon(interval_sec: float = 5.0):
         flow = wk.process_pulse(raw_stress)
 
         if gpu["temp_c"] < 72.0 and load1 < 2.8:
+            saved_w = max(0.0, 250.0 - gpu["limit_w"])
+            idle_cpu = max(0.0, 100.0 - (load1 * 12.5))
+            pre = wk.precompute_from_savings(saved_w, idle_cpu)
             trust_score = min(100, trust_score + 1)
             state = "OK_BIT=0 (Ruhig)"
-            note = f"Flow: {flow['smoothed_output']} | Vertrauen: {trust_score}%"
+            note = f"Flow: {flow['smoothed_output']} | Vorberechnet: +{pre['precompute_budget']} (Puffer: {pre['filled_buffer']}) | Vertrauen: {trust_score}%"
         elif gpu["temp_c"] < 82.0 and load1 < 4.5:
             gc.collect()
             compromise = round((raw_stress * 65.0) ** 0.5, 1)
