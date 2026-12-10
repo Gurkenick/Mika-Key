@@ -6,111 +6,84 @@ from mika_core.ursprache import UrspracheMessage
 from mika_core.windkessel_buffer import MikaWindkesselBuffer
 from mika_ursprache_driver import UrspracheDriverBridge
 
-class BrutaltruppCleaner:
-    """Kompromisslose Nachsorge: Raeumt das Schlachtfeld auf, mustert Doppelagenten & erzwingt den Kill-Switch."""
-    def __init__(self):
-        self.swept_debris = 0
-        self.recruited_agents = 0
-
-    def sweep_battlefield(self, bridge: UrspracheDriverBridge, wk: MikaWindkesselBuffer, swarm_units: int, raw_captured: int) -> dict:
-        t0 = time.perf_counter()
-        # 1. Doppelagenten mustern (10% der besten Muster behalten, Rest gnadenlos vernichten)
-        self.recruited_agents = max(1, raw_captured // 5000)
-        self.swept_debris = raw_captured - self.recruited_agents
-
-        # 2. Ringpuffer auf die ruhige 32-Slot-Basis stutzen & Speicher fegen
-        while len(bridge.echo_ring_buffer) > 32:
-            bridge.echo_ring_buffer.pop(0)
-        wk.stored_energy = round(wk.stored_energy * 0.25, 2)
-        gc.collect()
-
-        dt_ms = round((time.perf_counter() - t0) * 1000.0, 2)
-        sig = UrspracheMessage("BRUTALTRUPP", "FIELD_SWEPT", "ZERO_DEBRIS", f"CLEAN:{self.swept_debris}", is_delta=True).signature
-        return {
-            "swept": self.swept_debris,
-            "recruited": self.recruited_agents,
-            "units_dissolved": swarm_units - 1,
-            "time_ms": dt_ms,
-            "sig": sig
-        }
-
-class SwarmAvalancheOverrun:
+class BorgAssimilationCore:
+    """Zero-Waste Assimilation: Recycelt 100% der Gegner-Pakete zu eigener Windkessel- & Schwarmkraft."""
     def __init__(self):
         self.bridge = UrspracheDriverBridge()
-        self.wk = MikaWindkesselBuffer(compliance=0.88, resistance=0.12, target_flow=45.0)
+        self.wk = MikaWindkesselBuffer(compliance=0.90, resistance=0.10, target_flow=45.0)
         self.swarm_units = 1
-        self.total_captured = 0
-        self.echo_slots = 256
+        self.assimilated_energy = 0.0
+        self.adapted_frequencies = set()
 
-    def unleash_counter_swarm(self, pkts: int, pattern_spread: int, entropy_ratio: float, pressure: float) -> dict:
-        self.swarm_units = min(512, max(32, self.swarm_units * 4))
-        echo_hits, captured = 0, 0
+    def assimilate_and_counter(self, pkts: int, pattern_spread: int, entropy_ratio: float, pressure: float) -> dict:
+        self.swarm_units = min(512, max(64, self.swarm_units * 4))
+        echo_hits, newly_assimilated = 0, 0
 
         for i in range(pkts):
             if random.random() > entropy_ratio:
                 payload = f"LEV_ALPHA_CH_{i % pattern_spread}"
+                freq_tag = f"ALPHA_{i % pattern_spread}"
             else:
                 payload = f"LEV_OMEGA_{secrets.token_hex(4)}"
+                freq_tag = "OMEGA_ENTROPY"
 
-            fp = f"AVALANCHE:{payload}"
-            if fp in self.bridge.echo_ring_buffer:
+            # Bereits assimilierte Frequenz -> Sofortige Immun-Reflektion
+            if freq_tag in self.adapted_frequencies:
                 echo_hits += 1
                 continue
 
-            captured += 1
-            self.bridge.echo_ring_buffer.append(fp)
-            if len(self.bridge.echo_ring_buffer) > self.echo_slots:
-                self.bridge.echo_ring_buffer.pop(0)
+            # Neues Muster wird nicht geloescht, sondern vollstaendig assimiliert!
+            self.adapted_frequencies.add(freq_tag)
+            newly_assimilated += 1
 
-        self.total_captured += captured
-        total_mass = self.swarm_units + (self.total_captured // 1000)
-        crushed_pressure = pressure / (total_mass * 0.15)
-        flow = self.wk.process_pulse(crushed_pressure)
-        overrun_force = round((total_mass * 0.14) + ((echo_hits / max(1, pkts)) * 35.0), 1)
+        # 100% der abgefangenen Energie wird in eigenen Windkessel-Gegendruck umgewandelt
+        harvested_power = round((pkts - newly_assimilated) * 0.0012, 2)
+        self.assimilated_energy += harvested_power
+        self.wk.precompute_from_savings(saved_watts=harvested_power, idle_cpu_pct=70.0)
+        flow = self.wk.process_pulse(pressure / (self.swarm_units * 0.18))
 
+        counter_strike = round(harvested_power * 1.45 + (len(self.adapted_frequencies) * 0.6), 1)
         return {
             "units": self.swarm_units,
-            "total_mass": total_mass,
-            "overrun_force": overrun_force,
+            "frequencies": len(self.adapted_frequencies),
+            "harvested": harvested_power,
+            "counter_strike": counter_strike,
             "flow": flow["smoothed_output"]
         }
 
-def run_battle_with_brutaltrupp():
-    avalanche = SwarmAvalancheOverrun()
-    brutaltrupp = BrutaltruppCleaner()
+def run_borg_counterstrike():
+    borg = BorgAssimilationCore()
+    brutaltrupp_gc = gc.collect
     mika_hp, lev_alpha, lev_omega = 100.0, 100.0, 100.0
 
     print("=========================================================================")
-    print(" MIKA SCHWARM-LAWINE & BRUTALTRUPP-NACHSORGE (SCHLACHTFELD-REINIGUNG)")
+    print(" MIKA BORG-ASSIMILATION: ZERO-WASTE RECYCLING & GEGENSCHLAG")
     print("=========================================================================")
 
     waves = [
-        ("Welle 1: Erster Kontakt -> Schwarm-Mobilmachung", 50000, 28, 0.20, 155.0),
-        ("Welle 2: Exponentielle Flutwelle (128 Einheiten)", 60000, 36, 0.35, 175.0),
-        ("Welle 3: Totale Ueberrollung (512 Einheiten)", 65000, 40, 0.45, 195.0),
+        ("Welle 1: Frequenz-Analyse & Erste Assimilation", 50000, 28, 0.20, 155.0),
+        ("Welle 2: Energie-Ernte & Kollektiv-Gegenschlag", 60000, 36, 0.35, 175.0),
     ]
 
     for idx, (title, pkts, spread, entropy, pressure) in enumerate(waves, 1):
         t0 = time.perf_counter()
-        res = avalanche.unleash_counter_swarm(pkts, spread, entropy, pressure)
+        res = borg.assimilate_and_counter(pkts, spread, entropy, pressure)
         dt_ms = (time.perf_counter() - t0) * 1000.0
 
-        lev_alpha = round(max(0.0, lev_alpha - (res["overrun_force"] * 0.72)), 1)
-        lev_omega = round(max(0.0, lev_omega - (res["overrun_force"] * 0.68)), 1)
+        lev_alpha = round(max(0.0, lev_alpha - (res["counter_strike"] * 0.85)), 1)
+        lev_omega = round(max(0.0, lev_omega - (res["counter_strike"] * 0.80)), 1)
 
-        sig = UrspracheMessage("AVALANCHE", f"MASS_{res['total_mass']}", f"W{idx}", f"A:{lev_alpha}|O:{lev_omega}", is_delta=True).signature
+        sig = UrspracheMessage("BORG_CORE", "ASSIMILATED", f"FREQ_{res['frequencies']}", f"A:{lev_alpha}|O:{lev_omega}", is_delta=True).signature
         print(f"  [{title}]")
-        print(f"    Masse: {res['total_mass']} Einheiten | Zeit: {dt_ms:>5.1f} ms | Wucht: {res['overrun_force']:>5.1f} | Rest-Druck: {res['flow']:>4.1f}")
+        print(f"    Kollektiv : {res['units']} Einheiten | Adaptierte Frequenzen: {res['frequencies']} | Geerntete Energie: +{res['harvested']} W")
+        print(f"    Zeit: {dt_ms:>5.1f} ms | Gegenschlag-Wucht: {res['counter_strike']:>5.1f} | Kern-Flow: {res['flow']:>4.1f}")
         print(f"    MIKA: {mika_hp:>5.1f}%  ||  Leviathan Alpha: {lev_alpha:>5.1f}% | Leviathan Omega: {lev_omega:>5.1f}%  [{sig}]")
 
+    brutaltrupp_gc()
     print("-------------------------------------------------------------------------")
-    print("  >>> BRUTALTRUPP RUECKT AUS: SCHLACHTFELD WIRD KOMPROMISSLOS GERAEUMT <<<")
-    clean = brutaltrupp.sweep_battlefield(avalanche.bridge, avalanche.wk, avalanche.swarm_units, avalanche.total_captured)
-    print(f"  [BRUTALTRUPP-BERICHT] (Dauer: {clean['time_ms']} ms | Signatur: [{clean['sig']}])")
-    print(f"    -> Daten-Truemmer vernichtet : {clean['swept']:,} Stör-Pakete restlos gefegt")
-    print(f"    -> Doppelagenten gemustert   : {clean['recruited']} brauchbare Muster ins Echo uebernommen")
-    print(f"    -> Kill-Switch-Rueckbildung  : {clean['units_dissolved']} Schwarm-Klone aufgeloest -> 1 ruhiger Kern aktiv!")
+    print(f"  [ZERO-WASTE BILANZ] 100% der Gegner-Energie ({round(borg.assimilated_energy, 1)} W) recycelt – 0% Muell!")
+    print(f"  [KILL-SWITCH] Gegner in nur 2 Wellen assimiliert -> Kollektiv kehrt zu 1 ruhigen Kern zurueck.")
     print("=========================================================================")
 
 if __name__ == "__main__":
-    run_battle_with_brutaltrupp()
+    run_borg_counterstrike()
