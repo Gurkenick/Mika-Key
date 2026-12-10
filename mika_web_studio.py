@@ -12,7 +12,8 @@ MODULES = {
     "radar":  ("MIKA Net-Radar", "mika_net_radar.py"),
     "bench":  ("MIKA Benchmark", "mika_benchmark.py"),
     "benchplus": ("MIKA Benchmark+", "mika_benchmark_plus.py"),
-    "orbit":  ("3D-Kepler-Schaetzung", "mika_3d_orbital_physics.py")
+    "orbit":  ("3D-Kepler-Schaetzung", "mika_3d_orbital_physics.py"),
+    "dialectic": ("Dialektik-Solver", "mika_dialectic_solver.py")
 }
 
 class MikaStudioHandler(http.server.BaseHTTPRequestHandler):
@@ -44,6 +45,7 @@ class MikaStudioHandler(http.server.BaseHTTPRequestHandler):
     <a class="btn" href="/?run=bench">⚡ Benchmark</a>
     <a class="btn" href="/?run=benchplus">🚀 Benchmark+</a>
     <a class="btn" href="/?run=orbit">🛰️ 3D-Kepler-Orbit</a>
+    <a class="btn" href="/?run=dialectic">⚖️ Dialektik-Solver</a>
   </div>
   <h3>Live-Ausgabe:</h3>
   <pre>{output}</pre>
