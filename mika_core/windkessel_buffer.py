@@ -42,3 +42,17 @@ if __name__ == "__main__":
     for pulse in [120.0, 10.0, 140.0, 5.0, 45.0]:
         res = wk.process_pulse(pulse)
         print(f"  Puls: {res['raw_input']:>5.1f} -> Flow: {res['smoothed_output']:>5.1f} | Puffer: {res['stored_buffer']:>5.1f} | {res['phase']} [{res['sig']}]")
+
+    def precompute_from_savings(self, saved_watts: float, idle_cpu_pct: float) -> dict:
+        # Nutzt gesparte Energie & freie CPU-Zeit fuer O(1)-Vorberechnungen
+        precompute_budget = round((saved_watts * 0.4) + (idle_cpu_pct * 0.6), 2)
+        self.stored_energy = min(150.0, self.stored_energy + precompute_budget * self.compliance)
+        sig = UrspracheMessage(
+            "WINDKESSEL_PRE", "SAVINGS_REINVEST", "O1_CACHE",
+            f"SAVED:{saved_watts}W|BUF:{self.stored_energy:.1f}", is_delta=True
+        ).signature
+        return {
+            "precompute_budget": precompute_budget,
+            "filled_buffer": round(self.stored_energy, 2),
+            "sig": sig
+        }
