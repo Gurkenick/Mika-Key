@@ -6,14 +6,16 @@ from mika_core.ursprache import UrspracheMessage
 from mika_core.windkessel_buffer import MikaWindkesselBuffer
 
 def get_top_process() -> tuple[str, float]:
+    ignore = {"ps", "python3"}
     try:
         out = subprocess.check_output(
             ["ps", "-eo", "comm,%cpu", "--sort=-%cpu"],
             stderr=subprocess.DEVNULL, text=True
         ).splitlines()
-        if len(out) > 1:
-            parts = out[1].strip().rsplit(None, 1)
-            return parts[0], float(parts[1])
+        for line in out[1:]:
+            parts = line.strip().rsplit(None, 1)
+            if len(parts) == 2 and parts[0] not in ignore:
+                return parts[0], float(parts[1])
     except Exception:
         pass
     return "kernel_idle", 1.0
