@@ -30,3 +30,43 @@
 
 ## Schnellstart
 python3 mika_conductor.py
+
+---
+
+## MIKA Vault Crypto (`mika_vault_crypto.py`) – AES-256-GCM & Split-Key
+
+Eigenständiges Verschlüsselungs-Tool (PBKDF2-SHA256 mit 200.000 Iterationen + AES-256-GCM) inklusive **Split-Key-Modus** zur Aufteilung eines Schlüssels auf zwei getrennte Knoten.
+
+### Installation & Voraussetzungen
+```bash
+git clone https://github.com
+cd Mika-Key
+pip install cryptography
+```
+
+### Verwendung
+
+1. **Datei klassisch verschlüsseln:**
+   ```bash
+   python3 mika_vault_crypto.py enc geheim.txt "MeinSicheresPasswort2026"
+   ```
+   *(Erzeugt `geheim.txt.mika`)*
+
+2. **Datei mit Split-Key-Aufteilung verschlüsseln (für zwei getrennte Personen/Knoten):**
+   ```bash
+   python3 mika_vault_crypto.py enc geheim.txt "MeinSicheresPasswort2026" --split
+   ```
+   *(Gibt Schlüssel-Teil A und Schlüssel-Teil B getrennt aus)*
+
+3. **Datei wieder entschlüsseln:**
+   ```bash
+   python3 mika_vault_crypto.py dec geheim.txt.mika "MeinSicheresPasswort2026"
+   ```
+
+---
+
+## Weitere Module im Repository
+* `mika_3d_orbital_physics.py` – Reine 3D-Kepler-Bahnberechnung & $O(1)$-Positionsschätzung
+* `mika_kessler_sim.py` – Satelliten-Kollisions-Simulation mit CelesTrak-Echtdaten
+* `mika_gravity_siege.py` – 2.5D-Kosmos-Artillerie mit Planeten-Konstellationen
+* `mika_synkope_breaker.py` – Kosmisches Ving-Tsun-Geschicklichkeitsduell
