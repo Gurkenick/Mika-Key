@@ -51,10 +51,11 @@ def run_kessler_sim(scr):
     ex, ey = w // 2, h // 2
 
     # Zwei Satelliten auf gegenlaeufigem Kollisionskurs
-    sat1 = {"x": float(ex - 16), "y": float(ey - 4), "vx": 0.12, "vy": -0.34, "status": "ORBIT"}
-    sat2 = {"x": float(ex + 16), "y": float(ey - 4), "vx": -0.12, "vy": -0.34, "status": "ORBIT"}
+    sat1 = {"x": float(ex - 20), "y": float(ey - 6), "vx": 0.24, "vy": -0.30, "status": "ORBIT"}
+    sat2 = {"x": float(ex + 20), "y": float(ey - 5), "vx": -0.14, "vy": -0.36, "status": "ORBIT"}
     collided = False
     debris = []
+    impact_alt_km = 0
     tick = 0
     sig = "---"
 
@@ -68,8 +69,8 @@ def run_kessler_sim(scr):
         k = scr.getch()
         if k in (ord('q'), ord('Q'), 27): return
         elif k in (ord('r'), ord('R')):
-            sat1 = {"x": float(ex - 16), "y": float(ey - 4), "vx": 0.12, "vy": -0.34, "status": "ORBIT"}
-            sat2 = {"x": float(ex + 16), "y": float(ey - 4), "vx": -0.12, "vy": -0.34, "status": "ORBIT"}
+            sat1 = {"x": float(ex - 20), "y": float(ey - 6), "vx": 0.24, "vy": -0.30, "status": "ORBIT"}
+            sat2 = {"x": float(ex + 20), "y": float(ey - 5), "vx": -0.14, "vy": -0.36, "status": "ORBIT"}
             collided, debris, tick = False, [], 0
 
         if not collided:
@@ -79,7 +80,9 @@ def run_kessler_sim(scr):
             if math.hypot(sat1["x"] - sat2["x"], (sat1["y"] - sat2["y"]) * 2.0) < 2.2:
                 collided = True
                 cx, cy = (sat1["x"] + sat2["x"]) / 2.0, (sat1["y"] + sat2["y"]) / 2.0
-                debris = create_debris(cx, cy, sat1["vx"], sat1["vy"], sat2["vx"], sat2["vy"], count=18)
+                impact_dist = math.hypot(cx - ex, (cy - ey) * 2.0)
+                impact_alt_km = int(max(120, (impact_dist - 5.2) * 105))
+                debris = create_debris(cx, cy, sat1["vx"], sat1["vy"], sat2["vx"], sat2["vy"], count=22)
                 sig = UrspracheMessage("KESSLER", "IMPACT_DETECTED", "ORBIT_LEO", f"FRAGMENTS:{len(debris)}", is_delta=True).signature
                 curses.flash(); curses.beep()
         else:
@@ -121,7 +124,7 @@ def run_kessler_sim(scr):
                     fx, fy = int(round(f["x"])), int(round(f["y"]))
                     if 2 <= fx <= w - 3 and 2 <= fy <= h - 3:
                         scr.addstr(fy, fx, "✦", curses.color_pair(3) | curses.A_BOLD)
-            scr.addstr(h - 2, 2, f"KOLLISION! MIKA berechnet {in_orb} stabile Truemmer-Bahnen & {burned} Verglueh-Vektoren an Membran p.", curses.color_pair(3) | curses.A_BOLD)
+            scr.addstr(h - 2, 2, f"KOLLISION IN {impact_alt_km} KM HOEHE! MIKA trackt {in_orb} Orbit-Truemmer & {burned} vergluehte Teile.", curses.color_pair(3) | curses.A_BOLD)
 
         scr.refresh()
         time.sleep(0.05)
