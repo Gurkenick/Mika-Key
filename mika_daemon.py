@@ -7,6 +7,7 @@ from mika_core.cell_guard import CellCheckpointGuard
 from mika_core.ursprache import UrspracheMessage
 from mika_core.windkessel_buffer import MikaWindkesselBuffer
 from mika_gpu_tuner import read_gpu_metrics
+from mika_crossing_guard import AdaptiveLogisticsRouter
 
 LOG_FILE = os.path.expanduser("~/mika_core/mika_care_log.txt")
 RUNNING = True
@@ -28,6 +29,7 @@ def write_log(line: str):
 def run_continuous_daemon(interval_sec: float = 5.0):
     dna = CellCheckpointGuard().register_dna("MIKA_DAEMON", "CONTINUOUS_CARE_V1")
     wk = MikaWindkesselBuffer(compliance=0.75, resistance=0.20, target_flow=55.0)
+    router = AdaptiveLogisticsRouter('opera')
     trust_score = 80
     cycle = 0
 
@@ -35,6 +37,9 @@ def run_continuous_daemon(interval_sec: float = 5.0):
 
     while RUNNING:
         cycle += 1
+        route_res = router.route_traffic(force=(cycle == 1))
+        if route_res['changed']:
+            write_log(f'  -> [LOGISTIK] Browser-Spuren angepasst: {route_res["express"]} Express | {route_res["idle"]} Park-Spur')
         load1, _, _ = os.getloadavg()
         gpu = read_gpu_metrics()
         raw_stress = max(gpu["temp_c"], load1 * 22.0)
