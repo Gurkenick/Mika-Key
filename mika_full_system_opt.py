@@ -5,8 +5,8 @@ import subprocess
 from mika_core.cell_guard import CellCheckpointGuard
 from mika_core.ursprache import UrspracheMessage
 from mika_gpu_tuner import read_gpu_metrics
-from mika_driver_tuner import optimize_nvidia_driver
-from mika_disk_tuner import tune_storage_ecosystem
+from mika_ursprache_driver import UrspracheDriverBridge
+from mika_disk_tuner import tune_storage_ecosystem, SSDControllerLogic
 from mika_steam_tuner import tune_steam_ecosystem
 from mika_net_tuner import tune_internet_connection
 from mika_crossing_guard import AdaptiveLogisticsRouter
@@ -19,12 +19,16 @@ def run_master_system_optimization():
     print(f" ⚡ MIKA MASTER-SYSTEM-OPTIMIERUNG (ALLE SCHICHTEN) | DNA:[{dna[:8]}]")
     print("=========================================================================\n")
 
-    # 1. Treiber- & GPU-Profil anwenden
-    optimize_nvidia_driver()
-    print()
+    # 1. Ursprache-Treiber-Bruecke aktivieren & 1-Bit-Delta pruefen
+    drv = UrspracheDriverBridge()
+    drv.dispatch_driver_command("SYSTEM_UI", "SET_TANGENT", "165HZ_200W")
+    drv.dispatch_driver_command("SYSTEM_UI", "SET_TANGENT", "165HZ_200W")
+    print(f"  [TREIBER-BRUECKE] 1-Bit-Delta aktiv (Echo-Ersparnis: {drv.suppressed_calls} Aufruf geschont)\n")
 
     # 2. Storage & SSD-Hygiene
     tune_storage_ecosystem()
+    ssd = SSDControllerLogic(block_size=8)
+    ssd.coalesce_and_balance([f"OPT_EV_{i}" for i in range(16)])
     print()
 
     # 3. Steam- & Proton-Tangente
