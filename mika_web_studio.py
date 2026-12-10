@@ -26,10 +26,24 @@ class MikaStudioHandler(http.server.BaseHTTPRequestHandler):
         run_key = params.get("run", [None])[0]
         output = "Waehle oben ein Modul per Klick aus, um die Live-Telemetrie auszufuehren."
 
-        if run_key in MODULES:
+        if run_key == "daemon_start":
+            subprocess.Popen(["python3", "mika_daemon.py"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            output = "[OK] MIKA Hintergrund-Waechter (mika_daemon.py) im 1-Bit-Delta-Modus gestartet!"
+        elif run_key == "daemon_stop":
+            subprocess.run(["pkill", "-f", "mika_daemon.py"])
+            output = "[KILL-SWITCH] MIKA Hintergrund-Waechter sauber & rueckstandsfrei beendet."
+        elif run_key in MODULES:
             title, script = MODULES[run_key]
             res = subprocess.run(["python3", script], capture_output=True, text=True)
             output = res.stdout or res.stderr
+
+        try:
+            with open("mika_care_log.txt", "r", encoding="utf-8") as lf:
+                tail = "".join(lf.readlines()[-8:])
+            if tail:
+                output += "\n\n--- LIVE-TAGEBUCH (mika_care_log.txt) ---\n" + tail
+        except Exception:
+            pass
 
         html = f"""<!DOCTYPE html>
 <html lang="de"><head><meta charset="UTF-8"><title>MIKA Web-Studio</title>
