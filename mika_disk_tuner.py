@@ -60,3 +60,42 @@ def tune_storage_ecosystem():
 
 if __name__ == "__main__":
     tune_storage_ecosystem()
+
+class SSDControllerLogic:
+    """Uebertraegt SSD-Wear-Leveling & Write-Coalescing (Buendelung) auf MIKAs Datenfluesse."""
+    def __init__(self, block_size: int = 8):
+        self.block_size = block_size
+        self.write_buffer = []
+        self.cell_wear = [0, 0, 0, 0]  # 4 virtuelle Speicher-Baenke fuer Lastausgleich
+
+    def coalesce_and_balance(self, incoming_events: list[str]) -> dict:
+        flushes = 0
+        for ev in incoming_events:
+            self.write_buffer.append(ev)
+            # Write-Coalescing: Erst schreiben, wenn ein voller Block gebuendelt ist
+            if len(self.write_buffer) >= self.block_size:
+                # Wear-Leveling: Waehle immer die Bank mit der geringsten bisherigen Last
+                target_bank = self.cell_wear.index(min(self.cell_wear))
+                self.cell_wear[target_bank] += 1
+                self.write_buffer.clear()
+                flushes += 1
+
+        sig = UrspracheMessage("SSD_LOGIC", "WEAR_BALANCED", f"FLUSHES:{flushes}", f"WEAR:{self.cell_wear}", is_delta=True).signature
+        return {"flushes": flushes, "wear_map": self.cell_wear, "pending": len(self.write_buffer), "sig": sig}
+
+def run_ssd_logic_demo():
+    ssd = SSDControllerLogic(block_size=8)
+    # 32 kleine Einzel-Ereignisse werden in 4 gebuendelte Bloecke auf 4 Baenke verteilt
+    events = [f"LOG_DELTA_{i}" for i in range(32)]
+    res = ssd.coalesce_and_balance(events)
+
+    print("\n=========================================================================")
+    print(" ⚡ MIKA SSD-CONTROLLER-LOGIK (WRITE-COALESCING & WEAR-LEVELING)")
+    print("=========================================================================")
+    print(f"  Einzel-Ereignisse  : 32 kleine Schreibimpulse -> Gebuendelt in {res['flushes']} Bloecke (87.5% weniger I/O)")
+    print(f"  Wear-Leveling-Map  : Baenke gleichmaessig ausgelastet -> {res['wear_map']}")
+    print(f"  Ursprache-Signatur : [{res['sig']}]")
+    print("=========================================================================")
+
+if __name__ == "__main__":
+    run_ssd_logic_demo()
