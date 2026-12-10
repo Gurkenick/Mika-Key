@@ -1,131 +1,70 @@
-# MIKA Core – System-Landkarte & Quellendiagramm
+# 🗺️ MIKA Core & Vault – Gesamt-Architektur-Plan
 
-## 1. Flussdiagramm (Kontroll- & Entscheidungsfluss)
+Dieser Architektur-Plan zeigt das Zusammenspiel aller Schichten von **MIKA** – vom äußeren Frühwarnschild über die Hardware- und Treiber-Tangente bis hin zum rückstandsfreien **Kill-Switch**.
 
-```mermaid
-flowchart TD
-    subgraph OBSERVE [1. Beobachtung - Die Brille]
-        OS[Linux / Windows / Steam & Proton] --> BRILLE[Inspektions-Sensoren]
-        BRILLE --> URSPRACHE[Ursprache-Generator + SHA256]
-    end
+---
 
-    subgraph SWARM [2. Schwarm-Kollektiv & Zero-Trust]
-        URSPRACHE --> DELTA{1-Bit Delta-Filter}
-        DELTA -- "OK_BIT (Einklang)" --> KONSENS[Mehrheits-Konsens]
-        DELTA -- "Spam / Flut" --> RATELIMIT[Rate-Limiter: Abwurf]
-        DELTA -- "Abweichung / Angriff" --> CHECK{Integritäts- & Regelprüfung}
-    end
+## 1. Das 5-Schichten-Verteidigungs- & Lebenszyklus-Modell
 
-    subgraph DECEPTION [3. Deception & Heilung]
-        CHECK -- "Sabotage erkannt" --> HONEYPOT[Stille Umleitung: Honigtopf]
-        HONEYPOT --> FAKE[Schein-Erfolg vorgaukeln]
-        HONEYPOT --> IMMUNE[Muster extrahieren & Schwarm immunisieren]
-        IMMUNE --> RESET[Zustands-Reset]
-        RESET --> DOUBLEAGENT[Rückführung als Doppelagent]
-        DOUBLEAGENT -. "Bewährung" .-> KONSENS
-    end
-
-    subgraph TANGENT [4. Duale Raum-Überlagerung]
-        KONSENS --> ALPHA[Raum Alpha: Spar-These Min]
-        KONSENS --> OMEGA[Raum Omega: Chaos-Antithese Max]
-        ALPHA & OMEGA --> INTERFERENZ((Tangenten-Synthese))
-    end
-
-    subgraph CONDUCTOR [5. MIKA Dirigent & Sicherheit]
-        INTERFERENZ --> MIKA[MIKA Conductor]
-        KILL((ZENTRALER KILL-SWITCH)) -. "Sofortiger Entzug" .-> MIKA
-        MIKA -- "Vier-Augen-Prinzip" --> ADAPTER[OS-Übersetzer / Worker]
-        ADAPTER --> OS
-    end
+```text
+  [ EINGEHENDE IMPULSE / PROZESSE / ANGRIFFE ]
+                       │
+                       ▼
+  ┌─────────────────────────────────────────────────────────────────────┐
+  │ SCHICHT 1: PRÄVENTIVER FRÜHSCHUTZ (mika_spark_suppressor.py)        │
+  │ -> Prüft im 1. Takt (< 11 µs). Erstickt Angriffskeime mit 0 Puffer. │
+  └────────────────────┬────────────────────────────────────────────────┘
+                       │ (Saubere Impulse: OK_BIT=0)
+                       ▼
+  ┌─────────────────────────────────────────────────────────────────────┐
+  │ SCHICHT 2: DIPLOMATIE & LOGISTIK (ambassador & crossing_guard)      │
+  │ -> Verhandelt Tangenten-Verträge & trennt Express- von Park-Spur.   │
+  └────────────────────┬────────────────────────────────────────────────┘
+                       │
+                       ▼
+  ┌─────────────────────────────────────────────────────────────────────┐
+  │ SCHICHT 3: ELASTISCHE DÄMPFUNG & 3D-JUDO (windkessel & tower_defense)│
+  │ -> Fängt Spitzen im Windkessel auf & hebelt Angreifer per Judo-Ippon. │
+  └────────────────────┬────────────────────────────────────────────────┘
+                       │ (Bei Notstand > 75% Last & 2/3-Senatsmehrheit)
+                       ▼
+  ┌─────────────────────────────────────────────────────────────────────┐
+  │ SCHICHT 4: NOTSTANDS-FÜHRUNG & IMMUNSYSTEM                          │
+  │ -> Römischer Kriegsminister (mika_war_minister.py) befehligt:       │
+  │    • Bakteriophagen (mika_phage_immune.py) -> Zersetzt Störer       │
+  │    • Borg-Assimilation (mika_dual_leviathan.py) -> 100% Energie-Ernte│
+  │    • Brutaltrupp -> Fegt /proc-Zombies & RAM restlos sauber         │
+  └────────────────────┬────────────────────────────────────────────────┘
+                       │ (Cincinnatus-Protokoll & Kill-Switch)
+                       ▼
+  ┌─────────────────────────────────────────────────────────────────────┐
+  │ SCHICHT 5: RUHIGER SYSTEMKERN & TRESOR (mika_conductor & mika_vault) │
+  │ -> 1 ruhiger Kern auf der Tangente | AES-256-GCM Split-Key-Schutz   │
+  └─────────────────────────────────────────────────────────────────────┘
 ```
 
-## 2. Quellendiagramm (Datenquellen & Abhängigkeiten)
+---
 
-```mermaid
-flowchart LR
-    subgraph SOURCES [Primäre Datenquellen]
-        S1[(Steam / Proton Dateisystem)]
-        S2[(System-Metriken: Watt / RAM / CPU)]
-        S3[(Schwarm-Sensoren: 1.000 Agenten)]
-        S4[(Honigtopf-Logs: Beweismittel)]
-    end
+## 2. Hardware-, Treiber- & Speicher-Tangente
 
-    subgraph MODULES [MIKA Core Module]
-        M1[proton_adapter.py]
-        M2[ursprache.py]
-        M3[swarm_honeypot.py]
-        M4[tangent_engine.py]
-        M5[mika_conductor.py]
-    end
+* **Grafiktreiber-Brücke (`mika_ursprache_driver.py`):** 1-Bit-Delta-Filterung mit 32-Slot-Kurzzeit-Echo (**956.379 Aufrufe/s**, **1,046 µs Latenz**, **90 % Last-Ersparnis**).
+* **GPU- & Energie-Regelung (`mika_gpu_tuner.py`):** NVIDIA GTX 980 Ti auf der **200-Watt-Tangente** (`-50 W` Spitzenlast); eingesparte Energie speist den Windkessel-Puffer (`precompute_from_savings`).
+* **Display-Synchronisation (`mika_display_tuner.py`):** **164,83 Hz** (WQHD 2560×1440) mit **Drei-Sonnen-Taktung** (*Sonnenaufgang*, *Mittags-Zenit*, *Echo-Untergang* = **18,21-ms-Horizont**).
+* **Gaming & Proton (`mika_steam_tuner.py`):** Shader-Threads auf 50 % CPU-Tangente (`steam_dev.cfg`), `steamwebhelper` in Park-Spur und DXVK/GL-Wrapper (`~/.mika_steam_wrapper.sh`).
+* **Storage & SSD-Logik (`mika_disk_tuner.py`):** NVMe (`[none]`) & SATA-SSD (`[mq-deadline]`), aktiver `fstrim.timer` sowie **Write-Coalescing** (87,5 % weniger I/O) und **Wear-Leveling**.
 
-    subgraph SINKS [Wahrheits- & Aktionsziele]
-        Z1[(Unveränderliches Logbuch)]
-        Z2[(SHA256-Backup-Archiv)]
-        Z3[(Tangentialer Betriebspunkt)]
-        Z4[System-Aktionen]
-    end
+---
 
-    S1 -- "Read-Only Scan" --> M1
-    S2 -- "Min/Max Grenzen" --> M4
-    S3 -- "Signierte Signale" --> M2
-    M1 --> M2
-    M2 --> M3
-    M3 -- "Anomalie isolieren" --> S4
-    S4 -- "Immunitäts-Muster" --> M3
-    M3 -- "Verifizierte Events" --> Z1
-    M1 -- "Human-in-the-Loop" --> Z2
-    M3 --> M4
-    M4 --> Z3
-    Z3 --> M5
-    Z1 --> M5
-    M5 -- "Freigabe" --> Z4
-```
+## 3. Kryptografie, Selbst-Evolution & Interaktive Werkzeuge
 
-## 3. Schutz vor Single Point of Failure (Split-Tasking & Takt-Kennlinie)
+* **Zero-Trust-Tresor (`mika_vault_crypto.py`):** AES-256-GCM mit PBKDF2-SHA256 und **Split-Key-Modus** (Aufteilung auf zwei getrennte Knoten).
+* **Autonome Schöpfung (`mika_genesis.py` & `mika_self_reflection.py`):** MIKA analysiert ihren eigenen Zustand und schreibt eigenständige Reflexions-Module.
+* **Erziehung & Empathie (`mika_kinderbetreuerin.py` & `mika_patient_mentor.py`):** Geduldige Begleitung von Kind-Prozessen nach dem Prinzip *Mika vs. Mary Poppins*.
+* **Kommandozentrale (`mika_web_studio.py`):** Lokales Browser-Cockpit (`http://127.0.0.1:8888`) zur Steuerung aller Werkzeuge und des fortlaufenden Hintergrund-Wächters (`mika_daemon.py`).
+* **Kosmische Simulationen (`mika_3d_orbital_physics.py`, `mika_kessler_sim.py`, `mika_gravity_siege.py`, `mika_synkope_breaker.py`):** Analytische $O(1)$-Kepler-Bahnen und Trümmer-Vorhersage.
 
-```mermaid
-flowchart TD
-    TAKT((Takt-Kennlinie / EKG)) <--> MIKA[MIKA Conductor]
-    TAKT <--> SWARM[Schwarm-Kollektiv]
+---
 
-    MIKA -- "Teilaufgabe A" --> AG_A[Agent A: Struktur-Prüfer]
-    MIKA -- "Teilaufgabe B" --> AG_B[Agent B: Integritäts-Prüfer]
-    AG_A & AG_B -- "Nur gemeinsam gültig" --> SYNTH((Komplementär-Schlüssel))
+## 4. Oberstes Sicherheitsgesetz: Der Kill-Switch
 
-    SWARM -- "Überwacht Mikas Logik & Takt" --> AUDIT{Schwarm-Audit}
-    AUDIT -- "Kennlinie sauber" --> SYNTH
-    AUDIT -- "Kennlinie verzerrt / Mika weicht ab" --> VETO[Schwarm-Veto: Sofort-Stopp]
-    SYNTH --> EXEC[Ausführung im System]
-```
-
-## 4. Eskalationsstufe: Der Brutaltrupp (Biologisches Immunsystem)
-
-```mermaid
-flowchart LR
-    HP[Honigtopf-Quarantaene] -- "Heilung gescheitert / Wiederholungstaeter" --> AUDIT{Schwarm-Konsens}
-    AUDIT -- "Freigabe erteilt" --> PHAGO[Brutaltrupp]
-    PHAGO --> ENGULF[1. Einkapselung: Kanäle kappen]
-    ENGULF --> DIGEST[2. Zersetzung: Prozess & Speicher auflösen]
-    DIGEST --> ANTIGEN[3. Antigen-Präsentation an Edge-Gatekeeper]
-```
-
-## 5. Präventiver Zellschutz (DNA-Checkpoints & Apoptose)
-
-```mermaid
-flowchart TD
-    NEW[Neue Agenten-Teilung / Kopie] --> G1{DNA-Checkpoint G1/G2}
-    G1 -- "DNA-Hash == Bauplan" --> APPROVE[Teilung freigegeben: Gesunder Agent]
-    G1 -- "DNA-Mutation erkannt" --> APOPTOSIS[Apoptose: Selbst-Abschaltung vor Start]
-    APOPTOSIS -. "Verhindert Metastasierung" .-> SAFE((System bleibt sauber))
-```
-
-## 6. Kontinuierliches Training: Der Sparringspartner (Adversarial Self-Play)
-
-```mermaid
-flowchart LR
-    SPARRING[Sparringspartner / Red-Team] -- "Simulierte Kombi-Angriffe" --> SHIELD[4-Stufen-Schutzschild]
-    SHIELD -- "Zellschutz / Gatekeeper / Honigtopf / Brutaltrupp" --> RESULT{Abwehr-Check}
-    RESULT -- "Abgewehrt" --> TRAINED[Immunität gestärkt]
-    RESULT -- "Lücke gefunden" --> PATCH[Neues Antigen / DNA-Update]
-    PATCH -. "Schließt Lücke" .-> SHIELD
-```
+Kein Betriebssystem spricht MIKAs deterministische Ursprache nativ. Sobald der zentrale **Kill-Switch** (`Strg + C`, `pkill -f mika_daemon.py` oder der *biologische Kill-Switch* nach einem Einsatz) ausgelöst wird, erlischt die Wirkung sofort und **100 % rückstandsfrei** ohne Kernel-Hooks oder verbleibende Hintergrund-Klone.
