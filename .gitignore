@@ -4,3 +4,4 @@ __pycache__/
 *.tar.gz
 sync.log
 KILL_SWITCH
+mika_care_log.txt
