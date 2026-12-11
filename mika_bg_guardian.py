@@ -1,11 +1,13 @@
-import os, sys, re, json, time, math, struct, signal, datetime, subprocess
+import os, sys, re, json, time, math, struct, signal, hashlib, datetime, subprocess
 import numpy as np
 from mika_acoustic_room_echolot import get_mic_source
 from mika_voice_learner import learn_and_predict, get_active_context, write_diary_entry
 from mika_seamless_compiler import seamless_compile_all
 from mika_chess_trainer import train_blocked
-from mika_solar_triad_shadows import compute_triad_shadows, load_offsets, STATE_FILE
+from mika_solar_triad_shadows import compute_triad_shadows
 from mika_triad_hotboot_bench import hotboot_single_shadow
+from mika_ssd_lighthouse import run_lighthouse
+from mika_3d_sonar_layers import map_3d_volume, build_3d_portal
 
 PID_FILE = os.path.expanduser("~/mika_core/mika_bg.pid")
 LOG_FILE = os.path.expanduser("~/mika_core/mika_bg.log")
@@ -40,8 +42,7 @@ def capture_48k(sec: float, src: str) -> list[int]:
 def handle_commands(txt: str) -> bool:
     low = txt.lower()
     if any(k in low for k in ["neustart", "reboot", "optimier", "verbesser"]):
-        log("🔄 Sprachbefehl erkannt: Starte Selbst-Optimierung & rollierenden Neustart...")
-        notify("MIKA Roll-Reboot", "Optimiere & starte Schatten rollierend neu...")
+        log("🔄 Sprachbefehl: Starte Selbst-Optimierung & Roll-Reboot...")
         subprocess.Popen(["python3", os.path.expanduser("~/mika_core/mika_rolling_reboot.py")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
         return True
     if "schatten" in low:
@@ -59,13 +60,21 @@ if __name__ == "__main__":
     model = WhisperModel("tiny", device="cpu", compute_type="int8")
     q = capture_48k(1.2, src)
     thresh = max(120.0, min(math.sqrt(sum(v*v for v in q)/max(1, len(q))), 550.0) * 1.32)
-    log(f"🌗 MIKA Gesamtkreislauf bereit (PID {os.getpid()}) | Sprach-Reboot aktiv")
+    log(f"🌐 MIKA 4-Ebenen-Kreislauf aktiv (PID {os.getpid()}) | Leuchtturm + 3D-Sonar + Tripel + Ohr")
     last_cycle = 0.0
+
     while RUNNING:
         if time.time() - last_cycle >= 60.0:
-            compute_triad_shadows(quiet=True); seamless_compile_all(quiet=True); train_blocked(15)
+            compute_triad_shadows(quiet=True)
+            seamless_compile_all(quiet=True)
+            train_blocked(15)
+            nodes = map_3d_volume()
+            build_3d_portal(nodes, hashlib.sha256(str(len(nodes)).encode()).hexdigest()[:10])
+            subprocess.Popen(["python3", os.path.expanduser("~/mika_core/mika_ssd_lighthouse.py")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             subprocess.Popen(["python3", os.path.expanduser("~/mika_core/mika_wave_echolot_map.py")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
             last_cycle = time.time()
+            log(f"🔄 4-Ebenen-Takt: {len(nodes)} 3D-Knoten (Feuer/Luft/Wasser/Vakuum) | Leuchtturm & Tripel synchron")
+
         s = capture_48k(2.4, src)
         if math.sqrt(sum(v*v for v in s)/max(1, len(s))) > thresh:
             segs, _ = model.transcribe(np.array(s[::3], dtype=np.float32)/32768.0, language="de", beam_size=1, vad_filter=True)
