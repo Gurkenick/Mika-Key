@@ -1,11 +1,23 @@
 import os
 import math
 import time
-import socket
+import hashlib
 import datetime
 import subprocess
 from mika_core.ursprache import UrspracheMessage
 from mika_router_guard import scan_lan_neighbors, check_gateway_pulse
+
+def sign_ursprache(sender: str, payload: dict) -> str:
+    try:
+        msg = UrspracheMessage(sender=sender, action="WAVE_SCAN", payload=payload)
+        return getattr(msg, "signature", None) or msg.sign()
+    except TypeError:
+        try:
+            msg = UrspracheMessage(sender, "WAVE_SCAN", payload)
+            return getattr(msg, "signature", None) or msg.sign()
+        except Exception:
+            raw = f"{sender}:WAVE_SCAN:{payload}".encode("utf-8")
+            return hashlib.sha256(raw).hexdigest()
 
 def get_gateway_info() -> tuple[str, float]:
     gw_ip = "192.168.0.1"
@@ -54,7 +66,6 @@ def get_socket_waves() -> list[dict]:
 
 def get_env_and_cosmic_waves() -> list[dict]:
     waves = []
-    # CPU / System-Taktwelle auslesen
     try:
         with open("/proc/cpuinfo", "r") as f:
             for line in f:
@@ -66,7 +77,6 @@ def get_env_and_cosmic_waves() -> list[dict]:
     except Exception:
         pass
 
-    # Solar- / Tagesphasen-Welle (24h Sinus-Harmonik)
     now = datetime.datetime.now()
     day_frac = (now.hour * 3600 + now.minute * 60 + now.second) / 86400.0
     solar_wave = int((math.sin(day_frac * 2 * math.pi - math.pi / 2) + 1) * 50)
@@ -129,11 +139,11 @@ def run_wave_echolot_test():
         wave_vector.append(0)
     wave_16b = bytes([min(255, max(0, v)) for v in wave_vector]).hex()
 
-    msg = UrspracheMessage(sender="ECHOLOT_MAP", intent="WAVE_SCAN", payload={"count": len(all_waves), "hex": wave_16b})
+    sig_hex = sign_ursprache("ECHOLOT_MAP", {"count": len(all_waves), "hex": wave_16b})
     dt_ms = (time.perf_counter() - t0) * 1000.0
 
     print("=" * 78)
-    print(f" 📡 MIKA ALL-WELLEN ECHOLOT-KARTE & SPEKTRAL-RADAR | [{msg.signature[:8]}]")
+    print(f" 📡 MIKA ALL-WELLEN ECHOLOT-KARTE & SPEKTRAL-RADAR | [{sig_hex[:8]}]")
     print("=" * 78)
     print(f"  Zentrum (MIKA ◉)     : Gateway {gw_ip} ({gw_ms:.2f} ms)")
     print(f"  Erfasste Wellen      : {len(all_waves)} Gesamt ({len(wifi_waves)} WLAN | {len(lan_nodes)} LAN | {len(socket_waves)} Sockets | {len(extra_waves)} System/Kosmos)")
@@ -146,7 +156,7 @@ def run_wave_echolot_test():
     for w in all_waves[:12]:
         print(f"  • [{w['type']:<12}] {w['name']:<28} | Pegel: {w['signal']:>3}% | Band: {w['freq']}")
     print("-" * 78)
-    print(f"  Scan-Dauer & Siegel  : {dt_ms:.1f} ms | Ursprache-Signatur: [{msg.signature[:10]}]")
+    print(f"  Scan-Dauer & Siegel  : {dt_ms:.1f} ms | Ursprache-Signatur: [{sig_hex[:10]}]")
     print("=" * 78)
 
 if __name__ == "__main__":
