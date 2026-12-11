@@ -2,6 +2,8 @@ import os, sys, time, math, struct, signal, datetime, subprocess
 import numpy as np
 from mika_acoustic_room_echolot import get_mic_source
 from mika_voice_learner import learn_and_predict, get_active_context, write_diary_entry
+from mika_seamless_compiler import seamless_compile_all
+from mika_chess_trainer import train_blocked
 
 PID_FILE = os.path.expanduser("~/mika_core/mika_bg.pid")
 LOG_FILE = os.path.expanduser("~/mika_core/mika_bg.log")
@@ -20,7 +22,7 @@ def notify(title: str, body: str):
 def handle_stop(s, f):
     global RUNNING
     RUNNING = False
-    log("🛑 Kill-Switch – MIKA beendet sich rueckstandsfrei.")
+    log("🛑 Kill-Switch – MIKA Gesamtkreislauf beendet sich rueckstandsfrei.")
     if os.path.exists(PID_FILE): os.remove(PID_FILE)
     sys.exit(0)
 
@@ -46,9 +48,19 @@ if __name__ == "__main__":
     q = capture_48k(1.2, src)
     noise = math.sqrt(sum(v*v for v in q) / max(1, len(q)))
     thresh = max(120.0, min(noise, 550.0) * 1.32)
-    log(f"📓 MIKA Tagebuch-Beobachter aktiv (PID {os.getpid()}) | Schwelle: {thresh:.1f}")
+    log(f"♾️  MIKA Gesamtkreislauf aktiv (PID {os.getpid()}) | Ohr + Echolot + Schach + Compiler")
+    last_cycle = 0.0
+
     while RUNNING:
-        s = capture_48k(2.5, src)
+        now = time.time()
+        if now - last_cycle >= 60.0:
+            comp = seamless_compile_all(quiet=True)
+            train_blocked(15)
+            subprocess.Popen(["python3", os.path.expanduser("~/mika_core/mika_wave_echolot_map.py")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+            last_cycle = now
+            log(f"🔄 Takt-Zyklus: {comp['total']} Module ({comp['compiled']} neu) | +15 Schach-Partien | Echolot aktualisiert")
+
+        s = capture_48k(2.4, src)
         if math.sqrt(sum(v*v for v in s) / max(1, len(s))) > thresh:
             arr = np.array(s[::3], dtype=np.float32) / 32768.0
             segs, _ = model.transcribe(arr, language="de", beam_size=1, vad_filter=True)
@@ -57,7 +69,5 @@ if __name__ == "__main__":
                 ctx = get_active_context()
                 res = learn_and_predict(txt, s)
                 write_diary_entry(txt, res, ctx)
-                mark = "✅" if res["hit"] else "📓"
-                info = f"[{res['intent']}] -> Naechstes ({res['conf']}%): {res['pred']} | Quote: {res['acc']}%"
-                log(f"{mark} Mitschrift: \"{txt}\" | {info}")
-                notify(f"MIKA schreibt mit ({res['conf']}%)", f"Naechstes: {res['pred']}")
+                log(f"📓 Mitschrift: \"{txt}\" | [{res['intent']}] -> Naechstes ({res['conf']}%): {res['pred']}")
+                notify(f"MIKA ({res['conf']}%)", f"Naechstes: {res['pred']}")
