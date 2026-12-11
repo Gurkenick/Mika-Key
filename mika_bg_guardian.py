@@ -6,7 +6,6 @@ from mika_seamless_compiler import seamless_compile_all
 from mika_chess_trainer import train_blocked
 from mika_solar_triad_shadows import compute_triad_shadows
 from mika_triad_hotboot_bench import hotboot_single_shadow
-from mika_3d_sonar_layers import map_3d_volume, build_3d_portal
 
 PID_FILE = os.path.expanduser("~/mika_core/mika_bg.pid")
 LOG_FILE = os.path.expanduser("~/mika_core/mika_bg.log")
@@ -20,6 +19,22 @@ def notify(title: str, body: str):
     if not SLEEPING:
         subprocess.Popen(["notify-send", "-t", "4000", title, body], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
+def play_lullaby_chime():
+    try:
+        rate = 16000
+        buf = bytearray()
+        for freq, dur in [(392.0, 0.35), (329.6, 0.40), (261.6, 0.55)]:
+            n = int(rate * dur)
+            fade = max(1, int(n * 0.35))
+            for i in range(n):
+                env = min(1.0, i / fade, (n - i) / fade)
+                val = int(32767 * 0.045 * env * math.sin(2 * math.pi * freq * i / rate))
+                buf.extend(struct.pack("<h", val))
+        p = subprocess.Popen(["paplay", "--raw", "--rate=16000", "--format=s16le", "--channels=1"], stdin=subprocess.PIPE, stderr=subprocess.DEVNULL)
+        p.communicate(input=bytes(buf), timeout=2.5)
+    except Exception:
+        pass
+
 def handle_stop(s, f):
     global RUNNING
     RUNNING = False
@@ -32,14 +47,15 @@ def set_sleep(state: bool):
     global SLEEPING
     SLEEPING = state
     if state:
+        log("🌙 Zu-Bett-geh-Routine gestartet: Sanfter Klang, Monitor dimmt & schaltet aus...")
+        play_lullaby_chime()
         os.nice(15)
         subprocess.call(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1"], stderr=subprocess.DEVNULL)
-        subprocess.Popen(["bash", "-c", "sleep 1 && xset dpms force off"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-        log("🌙 Sprachbefehl: Schlafmodus aktiv (Monitor aus, Boxen stumm, Fluester-Takt)")
+        subprocess.Popen(["bash", "-c", "sleep 1.2 && xset dpms force off"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
     else:
         subprocess.call(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"], stderr=subprocess.DEVNULL)
         subprocess.call(["xset", "dpms", "force", "on"], stderr=subprocess.DEVNULL)
-        log("☀️ Sprachbefehl: Guten Morgen! MIKA wieder im normalen Tag-Takt")
+        log("☀️ Guten Morgen! Monitor & Boxen aktiv, MIKA im Tag-Takt.")
         notify("Guten Morgen Nick", "MIKA ist wieder hellwach und aktiv.")
 
 def capture_48k(sec: float, src: str) -> list[int]:
@@ -60,7 +76,7 @@ if __name__ == "__main__":
     model = WhisperModel("tiny", device="cpu", compute_type="int8")
     q = capture_48k(1.2, src)
     thresh = max(120.0, min(math.sqrt(sum(v*v for v in q)/max(1, len(q))), 550.0) * 1.32)
-    log(f"🎙️ MIKA Sprach-Schlaf/Weck-Wächter bereit (PID {os.getpid()}) | Sag 'Gute Nacht Mika'")
+    log(f"🛏️  MIKA Zu-Bett-geh- & Sprach-Waechter aktiv (PID {os.getpid()}) | Sag 'Gute Nacht Mika'")
     last_cycle = 0.0
 
     while RUNNING:
@@ -75,7 +91,7 @@ if __name__ == "__main__":
             segs, _ = model.transcribe(np.array(s[::3], dtype=np.float32)/32768.0, language="de", beam_size=1, vad_filter=True)
             txt = " ".join(x.text.strip() for x in segs).strip()
             low = txt.lower()
-            if not SLEEPING and any(k in low for k in ["gute nacht", "schlaf", "monitor aus", "ruhe"]):
+            if not SLEEPING and any(k in low for k in ["gute nacht", "bett", "schlaf", "monitor aus", "ruhe"]):
                 set_sleep(True)
             elif SLEEPING and any(k in low for k in ["guten morgen", "aufwachen", "wach auf", "tagmodus"]):
                 set_sleep(False)
