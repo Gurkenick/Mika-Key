@@ -1,4 +1,4 @@
-import os, sys, re, json, time, math, struct, signal, hashlib, datetime, subprocess
+import os, sys, time, math, struct, signal, hashlib, datetime, subprocess
 import numpy as np
 from mika_acoustic_room_echolot import get_mic_source
 from mika_voice_learner import learn_and_predict, get_active_context, write_diary_entry
@@ -6,18 +6,19 @@ from mika_seamless_compiler import seamless_compile_all
 from mika_chess_trainer import train_blocked
 from mika_solar_triad_shadows import compute_triad_shadows
 from mika_triad_hotboot_bench import hotboot_single_shadow
-from mika_ssd_lighthouse import run_lighthouse
 from mika_3d_sonar_layers import map_3d_volume, build_3d_portal
 
 PID_FILE = os.path.expanduser("~/mika_core/mika_bg.pid")
 LOG_FILE = os.path.expanduser("~/mika_core/mika_bg.log")
 RUNNING = True
+SLEEPING = False
 
 def log(msg: str):
-    open(LOG_FILE, "a", encoding="utf-8").write(f"[{datetime.datetime.now().strftime('%Y-%m-%d %H:%M:%S')}] {msg}\n")
+    open(LOG_FILE, "a", encoding="utf-8").write(f"[{datetime.datetime.now().strftime('%H:%M:%S')}] {msg}\n")
 
 def notify(title: str, body: str):
-    subprocess.Popen(["notify-send", "-t", "4000", title, body], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+    if not SLEEPING:
+        subprocess.Popen(["notify-send", "-t", "4000", title, body], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
 
 def handle_stop(s, f):
     global RUNNING
@@ -25,8 +26,21 @@ def handle_stop(s, f):
     if os.path.exists(PID_FILE): os.remove(PID_FILE)
     sys.exit(0)
 
-signal.signal(signal.SIGTERM, handle_stop)
-signal.signal(signal.SIGINT, handle_stop)
+signal.signal(signal.SIGTERM, handle_stop); signal.signal(signal.SIGINT, handle_stop)
+
+def set_sleep(state: bool):
+    global SLEEPING
+    SLEEPING = state
+    if state:
+        os.nice(15)
+        subprocess.call(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "1"], stderr=subprocess.DEVNULL)
+        subprocess.Popen(["bash", "-c", "sleep 1 && xset dpms force off"], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        log("🌙 Sprachbefehl: Schlafmodus aktiv (Monitor aus, Boxen stumm, Fluester-Takt)")
+    else:
+        subprocess.call(["pactl", "set-sink-mute", "@DEFAULT_SINK@", "0"], stderr=subprocess.DEVNULL)
+        subprocess.call(["xset", "dpms", "force", "on"], stderr=subprocess.DEVNULL)
+        log("☀️ Sprachbefehl: Guten Morgen! MIKA wieder im normalen Tag-Takt")
+        notify("Guten Morgen Nick", "MIKA ist wieder hellwach und aktiv.")
 
 def capture_48k(sec: float, src: str) -> list[int]:
     cmd = ["parec", "--format=s16le", "--rate=48000", "--channels=1"] + ([f"--device={src}"] if src else [])
@@ -39,20 +53,6 @@ def capture_48k(sec: float, src: str) -> list[int]:
     m = sum(vals) / max(1, len(vals))
     return [max(-32767, min(32767, int((v - m) * 20.0))) for v in vals]
 
-def handle_commands(txt: str) -> bool:
-    low = txt.lower()
-    if any(k in low for k in ["neustart", "reboot", "optimier", "verbesser"]):
-        log("🔄 Sprachbefehl: Starte Selbst-Optimierung & Roll-Reboot...")
-        subprocess.Popen(["python3", os.path.expanduser("~/mika_core/mika_rolling_reboot.py")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
-        return True
-    if "schatten" in low:
-        slot = 1 if ("eins" in low or "1" in low) else (2 if ("zwei" in low or "2" in low) else (3 if ("drei" in low or "3" in low) else 0))
-        if slot and any(k in low for k in ["boot", "reset", "runter"]):
-            r = hotboot_single_shadow(slot)
-            notify("MIKA Schatten-Hotboot", f"Schatten {slot} in {r['total_ms']:.2f} ms neu gebootet")
-            return True
-    return False
-
 if __name__ == "__main__":
     open(PID_FILE, "w").write(str(os.getpid()))
     src = get_mic_source()
@@ -60,26 +60,31 @@ if __name__ == "__main__":
     model = WhisperModel("tiny", device="cpu", compute_type="int8")
     q = capture_48k(1.2, src)
     thresh = max(120.0, min(math.sqrt(sum(v*v for v in q)/max(1, len(q))), 550.0) * 1.32)
-    log(f"🌐 MIKA 4-Ebenen-Kreislauf aktiv (PID {os.getpid()}) | Leuchtturm + 3D-Sonar + Tripel + Ohr")
+    log(f"🎙️ MIKA Sprach-Schlaf/Weck-Wächter bereit (PID {os.getpid()}) | Sag 'Gute Nacht Mika'")
     last_cycle = 0.0
 
     while RUNNING:
-        if time.time() - last_cycle >= 60.0:
-            compute_triad_shadows(quiet=True)
-            seamless_compile_all(quiet=True)
-            train_blocked(15)
-            nodes = map_3d_volume()
-            build_3d_portal(nodes, hashlib.sha256(str(len(nodes)).encode()).hexdigest()[:10])
-            subprocess.Popen(["python3", os.path.expanduser("~/mika_core/mika_ssd_lighthouse.py")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
-            subprocess.Popen(["python3", os.path.expanduser("~/mika_core/mika_wave_echolot_map.py")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+        interval = 300.0 if SLEEPING else 60.0
+        if time.time() - last_cycle >= interval:
+            compute_triad_shadows(quiet=True); seamless_compile_all(quiet=True)
+            train_blocked(8 if SLEEPING else 15)
             last_cycle = time.time()
-            log(f"🔄 4-Ebenen-Takt: {len(nodes)} 3D-Knoten (Feuer/Luft/Wasser/Vakuum) | Leuchtturm & Tripel synchron")
 
-        s = capture_48k(2.4, src)
+        s = capture_48k(2.2, src)
         if math.sqrt(sum(v*v for v in s)/max(1, len(s))) > thresh:
             segs, _ = model.transcribe(np.array(s[::3], dtype=np.float32)/32768.0, language="de", beam_size=1, vad_filter=True)
             txt = " ".join(x.text.strip() for x in segs).strip()
-            if txt and not handle_commands(txt):
-                res = learn_and_predict(txt, s)
-                write_diary_entry(txt, res, get_active_context())
-                log(f"📓 Mitschrift: \"{txt}\" -> Naechstes ({res['conf']}%): {res['pred']}")
+            low = txt.lower()
+            if not SLEEPING and any(k in low for k in ["gute nacht", "schlaf", "monitor aus", "ruhe"]):
+                set_sleep(True)
+            elif SLEEPING and any(k in low for k in ["guten morgen", "aufwachen", "wach auf", "tagmodus"]):
+                set_sleep(False)
+            elif txt and not SLEEPING:
+                if any(k in low for k in ["neustart", "reboot", "optimier"]):
+                    subprocess.Popen(["python3", os.path.expanduser("~/mika_core/mika_rolling_reboot.py")], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL, start_new_session=True)
+                else:
+                    res = learn_and_predict(txt, s)
+                    write_diary_entry(txt, res, get_active_context())
+                    log(f"📓 Mitschrift: \"{txt}\" -> Naechstes ({res['conf']}%): {res['pred']}")
+        if SLEEPING:
+            time.sleep(1.5)
