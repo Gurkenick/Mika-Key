@@ -1,7 +1,7 @@
 import os, sys, time, math, struct, signal, datetime, subprocess
 import numpy as np
 from mika_acoustic_room_echolot import get_mic_source
-from mika_voice_learner import learn_and_predict
+from mika_voice_learner import learn_and_predict, get_active_context, write_diary_entry
 
 PID_FILE = os.path.expanduser("~/mika_core/mika_bg.pid")
 LOG_FILE = os.path.expanduser("~/mika_core/mika_bg.log")
@@ -46,7 +46,7 @@ if __name__ == "__main__":
     q = capture_48k(1.2, src)
     noise = math.sqrt(sum(v*v for v in q) / max(1, len(q)))
     thresh = max(120.0, min(noise, 550.0) * 1.32)
-    log(f"🧠 MIKA Sequenz-Beobachter aktiv (PID {os.getpid()}) | Schwelle: {thresh:.1f}")
+    log(f"📓 MIKA Tagebuch-Beobachter aktiv (PID {os.getpid()}) | Schwelle: {thresh:.1f}")
     while RUNNING:
         s = capture_48k(2.5, src)
         if math.sqrt(sum(v*v for v in s) / max(1, len(s))) > thresh:
@@ -54,8 +54,10 @@ if __name__ == "__main__":
             segs, _ = model.transcribe(arr, language="de", beam_size=1, vad_filter=True)
             txt = " ".join(x.text.strip() for x in segs).strip()
             if txt:
+                ctx = get_active_context()
                 res = learn_and_predict(txt, s)
-                mark = "✅" if res["hit"] else "🔮"
-                info = f"Aktion: [{res['intent']}] -> Naechster Schritt ({res['conf']}%): {res['pred']} | Quote: {res['acc']}%"
-                log(f"{mark} Du: \"{txt}\" | {info}")
-                notify(f"MIKA Einschaetzung ({res['conf']}%)", f"Naechstes: {res['pred']}\n(Trefferquote: {res['acc']}%)")
+                write_diary_entry(txt, res, ctx)
+                mark = "✅" if res["hit"] else "📓"
+                info = f"[{res['intent']}] -> Naechstes ({res['conf']}%): {res['pred']} | Quote: {res['acc']}%"
+                log(f"{mark} Mitschrift: \"{txt}\" | {info}")
+                notify(f"MIKA schreibt mit ({res['conf']}%)", f"Naechstes: {res['pred']}")

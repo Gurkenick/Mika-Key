@@ -60,3 +60,18 @@ def learn_and_predict(text: str, samples: list[int], rate: int = 48000) -> dict:
     json.dump(data, open(MEM_PATH, "w", encoding="utf-8"), indent=2, ensure_ascii=False)
     acc = int((data["hits"] / max(1, data["preds"])) * 100)
     return {"intent": intent, "pred": pred, "conf": conf, "hit": hit, "acc": acc, "vocab": len(data["words"])}
+
+DIARY_PATH = os.path.expanduser("~/mika_core/mika_diary.md")
+
+def write_diary_entry(text: str, res: dict, ctx: str):
+    now = datetime.datetime.now()
+    header_needed = not os.path.exists(DIARY_PATH)
+    with open(DIARY_PATH, "a", encoding="utf-8") as f:
+        if header_needed:
+            f.write("# 📓 MIKAs Beobachtungs- & Lerntagebuch\n\n")
+        status = "Treffer! Genau das hatte ich erwartet." if res["hit"] else "Neues Muster beobachtet und gemerkt."
+        f.write(f"### 🕒 {now.strftime('%d.%m.%Y – %H:%M:%S')} | Fenster: `{ctx}`\n")
+        f.write(f"- **Nick sagt:** *„{text}“*\n")
+        f.write(f"- **Erkannte Handlung:** `{res['intent']}` (Wortschatz: {res['vocab']} Wörter)\n")
+        f.write(f"- **Meine Auswertung:** {status} (Trefferquote gesamt: **{res['acc']}%**)\n")
+        f.write(f"- **Meine Vermutung für als Nächstes ({res['conf']}%):** `{res['pred']}`\n\n")
