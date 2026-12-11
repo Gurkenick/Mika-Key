@@ -29,7 +29,7 @@ def run_daemon():
     log(f"🟢 MIKA Hintergrund-Dienst gestartet (PID {os.getpid()}) | Mikrofon: {src or 'Standard'}")
     quiet = capture_48k(1.2, src)
     noise = math.sqrt(sum(v*v for v in quiet) / max(1, len(quiet)))
-    thresh = max(65.0, noise * 1.45)
+    thresh = max(65.0, min(noise, 280.0) * 1.45)
     log(f"🎚️  Ruhepegel kalibriert: {noise:.1f} | Sprach-Schwelle: {thresh:.1f}")
     last_radar = 0.0
 
